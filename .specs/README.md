@@ -233,6 +233,5 @@ aprovadas pelo usuário em 2026-11-28.
 
 | SPEC | Título | Status | Ticket |
 |---|---|---|---|
-| 196 | run-evidence-progress-ux | Approved | #613 · Epic #610 |
 | 197 | model-aware-agent-instructions | Approved | #614 · Epic #610 |
 | 198 | visual-docs-refresh | Approved | #615 · Epic #610 |
