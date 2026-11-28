@@ -59,6 +59,7 @@ public sealed class Spec180SettingsContentTests : BunitContext
         cut.Markup.ShouldContain("Workspace");
         cut.Markup.ShouldContain("Operações");
         cut.Markup.ShouldContain("Conta");
+        cut.Markup.ShouldNotContain("else if (_tab ==");
         cut.Find("a[href='/settings/mcp']").ShouldNotBeNull();
         cut.Find("a[href='/extensions']").ShouldNotBeNull();
         cut.Find("a[href='/settings/skills']").ShouldNotBeNull();
