@@ -34,6 +34,12 @@ public sealed class AgentPromptContext
     /// <summary>SPEC-195: bounded shared project workspace context.</summary>
     public string? ProjectContext { get; init; }
 
+    /// <summary>SPEC-197: selected model/provider used for instruction overlays.</summary>
+    public string? LlmModel { get; init; }
+
+    /// <summary>SPEC-197: redacted effective model overlay diagnostics.</summary>
+    public string? ModelOverlayDiagnostic { get; set; }
+
     /// <summary>
     /// SPEC-157 RF-004: context files anexados do workspace —
     /// <c>(filename, text, truncated)</c> já truncado em 8KB por arquivo.

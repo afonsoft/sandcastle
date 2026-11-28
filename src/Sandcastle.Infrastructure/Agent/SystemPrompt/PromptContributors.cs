@@ -436,3 +436,125 @@ public sealed class DelegationPolicyContributor : IAgentPromptContributor
         ]);
     }
 }
+/// <summary>
+/// SPEC-197: bounded, configuration-driven model instruction overlays.
+/// Precedence is safe default → provider family → exact model. Agent
+/// profile instructions are appended later by the conversation builder,
+/// so they remain the final override. Overlays can steer tool/output
+/// style but cannot weaken sandbox, permission, secret or security rules.
+/// </summary>
+public sealed class ModelInstructionOverlayContributor(
+    IConfiguration configuration) : IAgentPromptContributor
+{
+    public int Order => 46;
+    public PromptCacheTier CacheTier => PromptCacheTier.Dynamic;
+    private const int MaxOverlayChars = 2000;
+    private const int MaxTotalChars = 4000;
+    private static readonly string[] Forbidden =
+    [
+        "ignore security", "disable security", "bypass permission",
+        "ignore permissions", "bypass sandbox", "reveal secrets",
+        "print secrets", "disable sandbox",
+    ];
+
+    public Task<IReadOnlyList<string>> ContributeAsync(AgentPromptContext ctx)
+    {
+        var overlays = configuration.GetSection("Agent:ModelInstructions")
+            .GetChildren().Select((x, i) => new Overlay(
+                x["Name"] ?? $"overlay-{i}",
+                x["Version"] ?? "1",
+                x["Provider"] ?? "",
+                x["Model"],
+                x["Instructions"] ?? "")).ToList();
+        var (provider, model) = SplitModel(ctx.LlmModel);
+        var selected = SelectOverlays(overlays, provider, model);
+        var rendered = RenderOverlays(selected);
+        if (rendered is null) return Task.FromResult<IReadOnlyList<string>>([]);
+        ctx.ModelOverlayDiagnostic =
+            $"provider={provider};model={model};overlays={rendered.Value.Used};chars={rendered.Value.Chars}";
+        return Task.FromResult<IReadOnlyList<string>>([rendered.Value.Text]);
+    }
+
+    private static List<Overlay> SelectOverlays(
+        List<Overlay> overlays, string provider, string model)
+    {
+        var selected = new List<Overlay>();
+        AddMatching(overlays, selected, o =>
+            o.Provider.Equals("default", StringComparison.OrdinalIgnoreCase)
+            && o.Model is null);
+        AddMatching(overlays, selected, o =>
+            o.Provider.Equals(provider, StringComparison.OrdinalIgnoreCase)
+            && o.Model is null);
+        AddMatching(overlays, selected, o =>
+            o.Provider.Equals(provider, StringComparison.OrdinalIgnoreCase)
+            && o.Model is not null
+            && ModelMatches(o.Model, model));
+        return selected;
+    }
+
+    private static void AddMatching(
+        IEnumerable<Overlay> overlays, List<Overlay> selected,
+        Func<Overlay, bool> predicate)
+    {
+        foreach (var overlay in overlays.Where(predicate)
+            .Where(o => !selected.Contains(o)))
+        {
+            selected.Add(overlay);
+        }
+    }
+
+    private static (string Text, string Used, int Chars)? RenderOverlays(
+        List<Overlay> selected)
+    {
+        var sb = new StringBuilder("## Model-specific guidance");
+        var used = new List<string>();
+        var total = 0;
+        foreach (var overlay in selected)
+        {
+            var text = overlay.Instructions.Trim();
+            if (text.Length == 0) continue;
+            if (Forbidden.Any(text.Contains))
+            {
+                used.Add($"{overlay.Name}@{overlay.Version}:rejected-security");
+                continue;
+            }
+            if (text.Length > MaxOverlayChars) text = text[..MaxOverlayChars] + "…";
+            if (total + text.Length > MaxTotalChars) break;
+            total += text.Length;
+            sb.Append("\n\n### ").Append(overlay.Name).Append(" (v")
+                .Append(overlay.Version).Append(")\n").Append(text);
+            used.Add($"{overlay.Name}@{overlay.Version}");
+        }
+        return total == 0
+            ? null
+            : (sb.ToString(), string.Join(',', used), total);
+    }
+
+    private static (string Provider, string Model) SplitModel(string? value)
+    {
+        var model = (value ?? "").Trim();
+        if (model.StartsWith("openai/", StringComparison.OrdinalIgnoreCase)
+            || model.StartsWith("gpt-", StringComparison.OrdinalIgnoreCase)
+            || model.StartsWith("o1", StringComparison.OrdinalIgnoreCase)
+            || model.StartsWith("o3", StringComparison.OrdinalIgnoreCase))
+            return ("openai", model.Split('/')[^1]);
+        if (model.StartsWith("anthropic/", StringComparison.OrdinalIgnoreCase)
+            || model.StartsWith("claude", StringComparison.OrdinalIgnoreCase))
+            return ("anthropic", model.Split('/')[^1]);
+        if (model.StartsWith("google/", StringComparison.OrdinalIgnoreCase)
+            || model.StartsWith("gemini", StringComparison.OrdinalIgnoreCase))
+            return ("google", model.Split('/')[^1]);
+        var parts = model.Split('/', 2);
+        return parts.Length == 2 ? (parts[0].ToLowerInvariant(), parts[1])
+            : ("default", model);
+    }
+
+    private static bool ModelMatches(string pattern, string model) =>
+        pattern.Equals(model, StringComparison.OrdinalIgnoreCase)
+        || (pattern.EndsWith('*') && model.StartsWith(
+            pattern[..^1], StringComparison.OrdinalIgnoreCase));
+
+    private sealed record Overlay(
+        string Name, string Version, string Provider,
+        string? Model, string Instructions);
+}
