@@ -9,7 +9,7 @@ namespace Sandcastle.Api.Endpoints;
 public static class MentionEndpoints
 {
     private static readonly string[] KnownTypes =
-        ["conversation", "skill", "automation", "knowledge"];
+        ["conversation", "skill", "automation", "knowledge", "repository"];
 
     /// <summary>Maps mention endpoints.</summary>
     public static IEndpointRouteBuilder MapMentionEndpoints(
@@ -26,11 +26,6 @@ public static class MentionEndpoints
         CancellationToken ct)
     {
         var query = (q ?? "").Trim();
-        if (query.Length == 0)
-        {
-            return Results.Ok(new { items = Array.Empty<object>() });
-        }
-
         var requested = (types ?? "").Split(',',
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(t => KnownTypes.Contains(t, StringComparer.OrdinalIgnoreCase))
@@ -38,6 +33,11 @@ public static class MentionEndpoints
         if (requested.Count == 0)
         {
             requested.UnionWith(KnownTypes);
+        }
+        if (query.Length == 0
+            && !(requested.Count == 1 && requested.Contains("repository")))
+        {
+            return Results.Ok(new { items = Array.Empty<object>() });
         }
 
         var take = Math.Clamp(limit ?? 20, 1, 50);
@@ -111,6 +111,38 @@ public static class MentionEndpoints
                     c.Name, Snippet(c.Description ?? c.RepoPath ?? "collection"), "book")));
         }
 
+        if (requested.Contains("repository"))
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var indexed = await db.RepoIndexes.AsNoTracking()
+                .Take(200).ToListAsync(ct);
+            foreach (var row in indexed)
+            {
+                names.Add(row.Repository);
+            }
+
+            var projects = await db.Projects.AsNoTracking()
+                .Where(p => p.Status != "archived")
+                .Take(200).ToListAsync(ct);
+            foreach (var project in projects)
+            {
+                try
+                {
+                    foreach (var repo in System.Text.Json.JsonSerializer
+                        .Deserialize<string[]>(project.RepositoriesJson) ?? [])
+                    {
+                        names.Add(repo);
+                    }
+                }
+                catch (System.Text.Json.JsonException) { /* malformed legacy row */ }
+            }
+
+            items.AddRange(names
+                .Where(r => query.Length == 0 || Matches(r, query))
+                .Select(r => new MentionItem("repository", r, r,
+                    "repository", "folder")));
+        }
+
         return Results.Ok(new
         {
             items = items
@@ -128,8 +160,16 @@ public static class MentionEndpoints
         });
     }
 
-    private static bool Matches(string? value, string query) =>
-        value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+    private static bool Matches(string? value, string query)
+    {
+        if (value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return true;
+        }
+
+        var normalized = value?.Replace('-', ' ').Replace('_', ' ');
+        return normalized?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+    }
 
     private static string Snippet(string value) =>
         value.Length <= 160 ? value : value[..160] + "…";

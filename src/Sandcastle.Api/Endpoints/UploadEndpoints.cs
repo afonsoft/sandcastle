@@ -102,8 +102,12 @@ public static class UploadEndpoints
             var read = 0;
             while (read < bytes.Length)
             {
-                read += await s.ReadAsync(
-                    bytes.AsMemory(read), ct);
+                var n = await s.ReadAsync(bytes.AsMemory(read), ct);
+                if (n == 0)
+                {
+                    break;
+                }
+                read += n;
             }
         }
 

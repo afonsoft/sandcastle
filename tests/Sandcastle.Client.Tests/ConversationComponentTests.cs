@@ -189,4 +189,37 @@ public class ConversationComponentTests : BunitContext
             """));
         state.LiveDeltas.ShouldContainKey("item-9");
     }
+    [Fact]
+    public async Task Control_Failure_Is_Recoverable_And_Does_Not_Escape()
+    {
+        var state = NewState();
+        typeof(ConversationStateService)
+            .GetProperty(nameof(ConversationStateService.Conversation))!
+            .SetValue(state, new ConversationItem
+            {
+                Id = Guid.NewGuid().ToString(),
+                ExecutionStatus = "RUNNING",
+            });
+        await state.PauseAsync();
+        state.ErrorMessage.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public void State_Tracks_Current_Activity_And_Clears_On_Terminal_Status()
+    {
+        var state = NewState();
+        state.Apply(Ev("""
+            {"id":"a-act","kind":"ActionEvent","source":"agent",
+             "timestamp":"2026-01-01T00:00:00Z",
+             "tool":{"name":"bash","arguments":{"command":"pwd"}}}
+            """));
+        state.CurrentActivity.ShouldBe("bash");
+        state.Apply(Ev("""
+            {"id":"s-done","kind":"ConversationStateUpdateEvent","source":"agent",
+             "timestamp":"2026-01-01T00:00:01Z",
+             "value":{"execution_status":"FINISHED"}}
+            """));
+        state.CurrentActivity.ShouldBeNull();
+    }
+
 }

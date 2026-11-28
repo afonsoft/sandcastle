@@ -237,13 +237,24 @@
 
     private void PickPrompt(WorkspaceItemDto pr)
     {
-        if (pr.Body.TryGetProperty("text", out var t)
-            && t.GetString() is { } body)
+        var body = PromptText(pr.Body);
+        if (!string.IsNullOrWhiteSpace(body))
         {
             _text = _text.Length > 0 ? _text + "\n" + body : body;
         }
         _promptOpen = false;
     }
+
+    private static string? PromptText(System.Text.Json.JsonElement body) =>
+        body.ValueKind switch
+        {
+            System.Text.Json.JsonValueKind.String => body.GetString(),
+            System.Text.Json.JsonValueKind.Object
+                when body.TryGetProperty("text", out var text)
+                    && text.ValueKind == System.Text.Json.JsonValueKind.String
+                => text.GetString(),
+            _ => null,
+        };
 
     private async Task LoadPromptsAsync()
     {
@@ -374,8 +385,9 @@
 
             if (ServiceProvider.GetService<MentionService>() is { } mentions)
             {
+                var (serverQuery, serverTypes) = MentionServerRequest(_mentionQuery);
                 candidates.AddRange(await mentions.SearchServerAsync(
-                    _mentionQuery, limit: 20, ct: ct));
+                    serverQuery, serverTypes, limit: 20, ct: ct));
             }
             _mentionItems = MentionService.Rank(
                 candidates, _mentionQuery).ToList();
@@ -391,6 +403,25 @@
             }
             cts.Dispose();
         }
+    }
+
+    private static (string Query, string Types) MentionServerRequest(string query)
+    {
+        const string allTypes = "conversation,skill,automation,knowledge,repository";
+        if (query.Equals("repo", StringComparison.OrdinalIgnoreCase)
+            || query.Equals("repository", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("", "repository");
+        }
+        if (query.StartsWith("repo:", StringComparison.OrdinalIgnoreCase))
+        {
+            return (query["repo:".Length..], "repository");
+        }
+        if (query.StartsWith("repository:", StringComparison.OrdinalIgnoreCase))
+        {
+            return (query["repository:".Length..], "repository");
+        }
+        return (query, allTypes);
     }
 
     private async Task OpenSlash()

@@ -104,9 +104,18 @@
             }
             @State.ExecutionStatus
         </span>
+        @if (State.CurrentActivity is { } activity)
+        {
+            <span class="badge running activity-badge" title="@activity">
+                <span class="run-spin" aria-hidden="true"></span>@activity
+            </span>
+        }
         <span class="badge @(State.Connected ? "running" : "stopped")"
               title="@L["conv.hub_connection"]">
-            <span class="dot"></span>@(State.Connected ? L["conv.live"] : L["conv.offline"])
+            <span class="dot"></span>stream · @(State.Connected ? L["conv.live"] : L["conv.offline"])
+        </span>
+        <span class="badge events-badge" title="events">
+            @State.Events.Count events
         </span>
     </div>
 

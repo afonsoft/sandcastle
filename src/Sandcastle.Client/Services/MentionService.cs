@@ -38,7 +38,7 @@ public sealed class MentionService(HttpClient http)
 
     /// <summary>Searches server-side mention providers with cache + cancellation.</summary>
     public async Task<IReadOnlyList<MentionItem>> SearchServerAsync(
-        string query, string types = "conversation,skill,automation,knowledge",
+        string query, string types = "conversation,skill,automation,knowledge,repository",
         int limit = 20, CancellationToken ct = default)
     {
         var key = $"{types}|{limit}|{query.Trim()}";

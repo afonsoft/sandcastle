@@ -161,4 +161,43 @@ public class Spec45ComposerTests : BunitContext
         cut.Find(".send-btn").Click();
         sent.ShouldBe("Review src/foo.cs now");
     }
+    [Fact]
+    public void Prompt_String_Body_Does_Not_Crash_And_Inserts_Text()
+    {
+        RegisterDeps(Api(req => req.RequestUri!.AbsolutePath
+            .EndsWith("/workspace/items")
+            ? Json("""[{"id":"11111111-1111-1111-1111-111111111111","kind":"prompt","name":"bugfix","scope":"user","updated_at":"2026-01-01T00:00:00Z","body":"inspect the failing test"}]""")
+            : Json("[]")));
+        var cut = Render<ChatComposer>(p => p
+            .Add(x => x.ConversationId, "conv-1")
+            .Add(x => x.OnSend, _ => { }));
+        var prompt = new WorkspaceItemDto(
+            Guid.NewGuid(), "prompt", "bugfix", "user",
+            DateTimeOffset.UtcNow,
+            System.Text.Json.JsonDocument.Parse("\"inspect the failing test\"").RootElement.Clone());
+        cut.Instance.GetType().GetMethod("PickPrompt",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(cut.Instance, [prompt]);
+        cut.Instance.GetType().GetField("_text",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(cut.Instance).ShouldBe("inspect the failing test");
+    }
+
+    [Fact]
+    public void Prompt_Malformed_Body_Noops_Without_Circuit_Exception()
+    {
+        RegisterDeps(Api(_ => Json("[]")));
+        var cut = Render<ChatComposer>(p => p
+            .Add(x => x.ConversationId, "conv-1")
+            .Add(x => x.OnSend, _ => { }));
+        var prompt = new WorkspaceItemDto(
+            Guid.NewGuid(), "prompt", "broken", "user",
+            DateTimeOffset.UtcNow,
+            System.Text.Json.JsonDocument.Parse("42").RootElement.Clone());
+        Should.NotThrow(() => cut.Instance.GetType().GetMethod("PickPrompt",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(cut.Instance, [prompt]));
+        (cut.Find("textarea").GetAttribute("value") ?? "").ShouldBe("");
+    }
+
 }
