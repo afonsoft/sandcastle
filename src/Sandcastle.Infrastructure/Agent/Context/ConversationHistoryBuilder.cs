@@ -287,29 +287,31 @@ public sealed class ConversationHistoryBuilder(IServiceProvider services)
         // (ordem/falha toleradas pelo composer). Sem composer
         // registrado (testes com provider manual), cai no conjunto
         // default de contributors.
-        var composition = await ResolveComposer()
-            .ComposeDetailedAsync(new Application.Agent.AgentPromptContext
-            {
-                SelectedRepository = conv.SelectedRepository,
-                // SPEC-146: repos efetivamente montados (clone ok) —
-                // filtra pelo state event do worker quando presente.
-                SelectedRepositories = MountedRepositories(conv, h.All),
-                Tools = tools.All.Select(t => t.Schema).ToList(),
-                Skills = skills,
-                SkillCatalog = skillCatalog,
-                UserContextFiles = userContextFiles,
-                RepoContext = repoContext,
-                ProjectContext = await LoadProjectContextAsync(conversationId, ct),
-                Ct = ct,
-                SubagentCatalog =
+        var promptContext = new Application.Agent.AgentPromptContext
+        {
+            SelectedRepository = conv.SelectedRepository,
+            // SPEC-146: repos efetivamente montados (clone ok) —
+            // filtra pelo state event do worker quando presente.
+            SelectedRepositories = MountedRepositories(conv, h.All),
+            Tools = tools.All.Select(t => t.Schema).ToList(),
+            Skills = skills,
+            SkillCatalog = skillCatalog,
+            UserContextFiles = userContextFiles,
+            RepoContext = repoContext,
+            ProjectContext = await LoadProjectContextAsync(conversationId, ct),
+            LlmModel = conv.LlmModel,
+            Ct = ct,
+            SubagentCatalog =
                     await ResolveSubagentCatalogAsync(
                         conv.SandboxId, ct),
-                SddProbeFactory = probeCt => ProbeSddSurfaceAsync(
-                    services, conv.SandboxId, probeCt),
-                BlueprintKnowledge =
+            SddProbeFactory = probeCt => ProbeSddSurfaceAsync(
+                services, conv.SandboxId, probeCt),
+            BlueprintKnowledge =
                     await LoadBlueprintKnowledgeAsync(
                         conv.SandboxId, ct),
-            });
+        };
+        var composition = await ResolveComposer()
+            .ComposeDetailedAsync(promptContext);
         var prompt = composition.Text;
         if (!string.IsNullOrWhiteSpace(agentProfile?.PromptPack))
         {
@@ -335,6 +337,7 @@ public sealed class ConversationHistoryBuilder(IServiceProvider services)
                 }), EventJson.Options),
             DynamicContext = JsonSerializer.SerializeToElement(new
             {
+                model_overlay = promptContext.ModelOverlayDiagnostic,
                 prompt_cache = new
                 {
                     static_chars = composition.StaticChars,
