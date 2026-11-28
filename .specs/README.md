@@ -233,4 +233,3 @@ aprovadas pelo usuário em 2026-11-28.
 
 | SPEC | Título | Status | Ticket |
 |---|---|---|---|
-| 198 | visual-docs-refresh | Approved | #615 · Epic #610 |

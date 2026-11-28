@@ -8,8 +8,8 @@
 | Type | `Docs` |
 | Stack | `Documentation · Blazor WASM` |
 | Repository | `afonsoft/sandcastle` |
-| Status | `Approved` |
-| Ticket | #608 · Epic #603 |
+| Status | `Completed` |
+| Ticket | #615 · Epic #610 |
 | Source analysis | `docs/research/2026-11-autonomous-agent-parity-deep-dive.md` |
 
 ## 1. Problem
