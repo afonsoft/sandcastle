@@ -467,23 +467,45 @@ public sealed class ModelInstructionOverlayContributor(
                 x["Model"],
                 x["Instructions"] ?? "")).ToList();
         var (provider, model) = SplitModel(ctx.LlmModel);
+        var selected = SelectOverlays(overlays, provider, model);
+        var rendered = RenderOverlays(selected);
+        if (rendered is null) return Task.FromResult<IReadOnlyList<string>>([]);
+        ctx.ModelOverlayDiagnostic =
+            $"provider={provider};model={model};overlays={rendered.Value.Used};chars={rendered.Value.Chars}";
+        return Task.FromResult<IReadOnlyList<string>>([rendered.Value.Text]);
+    }
+
+    private static List<Overlay> SelectOverlays(
+        List<Overlay> overlays, string provider, string model)
+    {
         var selected = new List<Overlay>();
-        void Add(Func<Overlay, bool> predicate)
-        {
-            foreach (var overlay in overlays.Where(predicate))
-            {
-                if (!selected.Contains(overlay)) selected.Add(overlay);
-            }
-        }
-        Add(o => o.Provider.Equals("default", StringComparison.OrdinalIgnoreCase)
+        AddMatching(overlays, selected, o =>
+            o.Provider.Equals("default", StringComparison.OrdinalIgnoreCase)
             && o.Model is null);
-        Add(o => o.Provider.Equals(provider, StringComparison.OrdinalIgnoreCase)
+        AddMatching(overlays, selected, o =>
+            o.Provider.Equals(provider, StringComparison.OrdinalIgnoreCase)
             && o.Model is null);
-        Add(o => o.Provider.Equals(provider, StringComparison.OrdinalIgnoreCase)
+        AddMatching(overlays, selected, o =>
+            o.Provider.Equals(provider, StringComparison.OrdinalIgnoreCase)
             && o.Model is not null
             && ModelMatches(o.Model, model));
-        if (selected.Count == 0) return Task.FromResult<IReadOnlyList<string>>([]);
+        return selected;
+    }
 
+    private static void AddMatching(
+        IEnumerable<Overlay> overlays, List<Overlay> selected,
+        Func<Overlay, bool> predicate)
+    {
+        foreach (var overlay in overlays.Where(predicate)
+            .Where(o => !selected.Contains(o)))
+        {
+            selected.Add(overlay);
+        }
+    }
+
+    private static (string Text, string Used, int Chars)? RenderOverlays(
+        List<Overlay> selected)
+    {
         var sb = new StringBuilder("## Model-specific guidance");
         var used = new List<string>();
         var total = 0;
@@ -503,11 +525,9 @@ public sealed class ModelInstructionOverlayContributor(
                 .Append(overlay.Version).Append(")\n").Append(text);
             used.Add($"{overlay.Name}@{overlay.Version}");
         }
-        if (used.Count == 0 || total == 0)
-            return Task.FromResult<IReadOnlyList<string>>([]);
-        ctx.ModelOverlayDiagnostic =
-            $"provider={provider};model={model};overlays={string.Join(',', used)};chars={total}";
-        return Task.FromResult<IReadOnlyList<string>>([sb.ToString()]);
+        return total == 0
+            ? null
+            : (sb.ToString(), string.Join(',', used), total);
     }
 
     private static (string Provider, string Model) SplitModel(string? value)
