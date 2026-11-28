@@ -141,6 +141,7 @@ public sealed class SandboxAgentExecutor(
         await transport.PutFileAsync(
             tmp, Convert.ToBase64String(content), ct);
         var r = await ExecAsync(sandbox,
+            $"mkdir -p -- \"$(dirname -- '{path}')\" && " +
             $"base64 -d '/workspace/{tmp}' > '{path}' && rm -f -- '/workspace/{tmp}'",
             TimeSpan.FromSeconds(60), ct);
         if (r.ExitCode != 0)

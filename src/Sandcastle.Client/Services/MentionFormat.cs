@@ -25,6 +25,8 @@ public static partial class MentionFormat
         "skill" => "/customize?tab=skills",
         "automation" => "/automations",
         "knowledge" => "/knowledge",
+        "repository" when id.Contains('/') => $"https://github.com/{id}",
+        "repository" => null,
         _ => null,
     };
 

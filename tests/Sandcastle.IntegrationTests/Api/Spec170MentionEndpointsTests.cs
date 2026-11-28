@@ -87,6 +87,18 @@ public sealed class Spec170MentionEndpointsTests : IDisposable
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow,
             });
+            db.RepoIndexes.Add(new RepoIndexRecord
+            {
+                Id = Guid.NewGuid(),
+                OrgId = null,
+                Repository = "afonsoft/release-fix-repo",
+                Branch = "main",
+                Status = "ready",
+                CreatedAt = DateTimeOffset.UtcNow,
+                CreatedAtTicks = DateTimeOffset.UtcNow.UtcTicks,
+                UpdatedAt = DateTimeOffset.UtcNow,
+                UpdatedAtTicks = DateTimeOffset.UtcNow.UtcTicks,
+            });
             db.KnowledgeSuggestions.Add(new KnowledgeSuggestionRecord
             {
                 Id = knowledgeId,
@@ -109,11 +121,18 @@ public sealed class Spec170MentionEndpointsTests : IDisposable
         types.ShouldContain("skill");
         types.ShouldContain("automation");
         types.ShouldContain("knowledge");
+        types.ShouldContain("repository");
 
         var filtered = await _http.GetFromJsonAsync<JsonElement>(
             "/api/v1/mentions?q=release%20fix&types=skill");
         filtered.GetProperty("items").EnumerateArray()
             .All(i => i.GetProperty("type").GetString() == "skill")
             .ShouldBeTrue();
+
+        var repositories = await _http.GetFromJsonAsync<JsonElement>(
+            "/api/v1/mentions?q=release%20fix&types=repository");
+        var ids = repositories.GetProperty("items").EnumerateArray()
+            .Select(i => i.GetProperty("id").GetString()).ToList();
+        ids.ShouldContain("afonsoft/release-fix-repo");
     }
 }

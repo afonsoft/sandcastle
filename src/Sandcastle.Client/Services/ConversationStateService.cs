@@ -60,6 +60,8 @@ public sealed class ConversationStateService : IAsyncDisposable
     public long CompletionTokens { get; private set; }
     public double CostUsd { get; private set; }
     public bool Connected { get; private set; }
+    /// <summary>Current run activity derived from the newest actionable events.</summary>
+    public string? CurrentActivity { get; private set; }
     public bool LoadingBacklog { get; private set; } = true;
 
     /// <summary>SPEC-41 RF-004: instante do último evento/delta recebido.</summary>
@@ -106,6 +108,7 @@ public sealed class ConversationStateService : IAsyncDisposable
         }
 
         Connected = true;
+        _hub.ConnectionChanged += OnHubConnectionChanged;
         LastEventAt = DateTimeOffset.UtcNow;
         Changed?.Invoke();
 
@@ -142,23 +145,67 @@ public sealed class ConversationStateService : IAsyncDisposable
         catch (OperationCanceledException) { /* dispose */ }
     }
 
+    private void OnHubConnectionChanged(
+        Microsoft.AspNetCore.SignalR.Client.HubConnectionState state)
+    {
+        Connected = state == Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connected;
+        Changed?.Invoke();
+    }
+
     private async Task EventStreamAsync(
         string conversationId, string? lastId, CancellationToken ct)
     {
-        try
+        var retryDelay = TimeSpan.FromSeconds(1);
+        while (!ct.IsCancellationRequested)
         {
-            await foreach (var e in _hub.JoinAsync(
-                Guid.Parse(conversationId), lastId, ct))
+            try
             {
-                Apply(e);
+                await EnsureHubConnectedAsync(ct);
+                await foreach (var e in _hub.JoinAsync(
+                    Guid.Parse(conversationId), lastId, ct))
+                {
+                    Apply(e);
+                    lastId = e.Id;
+                    retryDelay = TimeSpan.FromSeconds(1);
+                    Changed?.Invoke();
+                }
+
+                // Stream closed without fault: reattach from the last durable event,
+                // matching the resume behavior of OpenWebUiCode run streams.
+                await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                ErrorMessage = $"stream error: {ex.Message}";
+                Connected = false;
                 Changed?.Invoke();
+                await Task.Delay(retryDelay, ct);
+                retryDelay = TimeSpan.FromSeconds(
+                    Math.Min(10, retryDelay.TotalSeconds * 2));
             }
         }
-        catch (OperationCanceledException) { /* dispose */ }
-        catch (Exception ex)
+    }
+
+    private async Task EnsureHubConnectedAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested
+            && _hub.State != Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connected)
         {
-            ErrorMessage = $"stream error: {ex.Message}";
-            Connected = false;
+            if (_hub.State == Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Disconnected)
+            {
+                try { await _hub.StartAsync(ct); }
+                catch (Exception) { await Task.Delay(1000, ct); }
+            }
+            await Task.Delay(250, ct);
+        }
+
+        if (!Connected)
+        {
+            Connected = true;
             Changed?.Invoke();
         }
     }
@@ -208,15 +255,32 @@ public sealed class ConversationStateService : IAsyncDisposable
                 PendingAction.ActionId, approved, reason, ct);
 
     public Task InterruptAsync(CancellationToken ct = default) =>
-        _hub.InterruptAsync(Guid.Parse(Conversation!.Id), ct);
+        RunControlAsync(c => _hub.InterruptAsync(Guid.Parse(Conversation!.Id), c), ct);
 
     /// <summary>SPEC-41 RF-005: pausa (resumível) o run corrente.</summary>
     public Task PauseAsync(CancellationToken ct = default) =>
-        _hub.PauseAsync(Guid.Parse(Conversation!.Id), ct);
+        RunControlAsync(c => _hub.PauseAsync(Guid.Parse(Conversation!.Id), c), ct);
 
     /// <summary>SPEC-41 RF-005: retoma run pausado.</summary>
     public Task ResumeAsync(CancellationToken ct = default) =>
-        _hub.ResumeAsync(Guid.Parse(Conversation!.Id), ct);
+        RunControlAsync(c => _hub.ResumeAsync(Guid.Parse(Conversation!.Id), c), ct);
+
+    private async Task RunControlAsync(
+        Func<CancellationToken, Task> action, CancellationToken ct)
+    {
+        try
+        {
+            await action(ct);
+        }
+        catch (Exception ex)
+        {
+            // Control failures must surface as recoverable run errors, never as
+            // an unhandled Blazor circuit exception from the composer.
+            ErrorMessage = ex.Message;
+            _toasts?.Error(ex.Message);
+            Changed?.Invoke();
+        }
+    }
 
     /// <summary>Aplica um evento ao estado derivado (único writer).</summary>
     internal void Apply(ClientEvent e)
@@ -242,6 +306,10 @@ public sealed class ConversationStateService : IAsyncDisposable
         {
             case "ConversationStateUpdateEvent":
                 ApplyStateUpdate(e.Get("value"));
+                if (ExecutionStatus is "FINISHED" or "READY" or "ERROR" or "STOPPED")
+                {
+                    CurrentActivity = null;
+                }
                 break;
 
             case "TokenEvent":
@@ -270,6 +338,7 @@ public sealed class ConversationStateService : IAsyncDisposable
 
             case "ActionEvent":
                 UpdatePlan(e);
+                CurrentActivity = e.ToolName() ?? e.Kind;
                 if (e.ToolCommand() is { } cmd)
                 {
                     TerminalBuffer.AppendLine($"$ {cmd}");
@@ -430,6 +499,7 @@ public sealed class ConversationStateService : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _hub.ConnectionChanged -= OnHubConnectionChanged;
         if (_cts is not null)
         {
             await _cts.CancelAsync();

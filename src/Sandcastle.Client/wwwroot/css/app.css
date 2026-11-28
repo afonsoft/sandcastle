@@ -244,7 +244,7 @@ pre, code { font-family: var(--sc-mono); font-size: 12.5px; }
 .pane-right { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 
 /* ---------- chat ---------- */
-.chat-scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.chat-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .msg { max-width: 92%; padding: 10px 14px; border-radius: var(--sc-radius-lg); line-height: 1.55; white-space: pre-wrap; word-break: break-word; position: relative; }
 .msg.user { align-self: flex-end; background: var(--sc-msg-user-bg); color: var(--sc-msg-user-fg); border-bottom-right-radius: 4px; }
 .msg.agent, .msg.assistant { align-self: flex-start; background: var(--sc-bg-alt); border: 1px solid var(--sc-border); border-bottom-left-radius: 4px; }
@@ -507,7 +507,7 @@ details.ev-details summary { cursor: pointer; color: var(--sc-fg-dim); font-size
 .attention-count { position: absolute; top: -2px; right: -2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--sc-red); color: #fff; font-size: 10px; font-weight: 600; line-height: 14px; text-align: center; }
 
 /* SPEC-45 composer */
-.composer { display: flex; flex-direction: column; position: relative; border-top: 1px solid var(--sc-border); background: var(--sc-bg); padding: 8px 12px 4px; }
+.composer { display: flex; flex: none; flex-direction: column; position: relative; border-top: 1px solid var(--sc-border); background: var(--sc-bg); padding: 8px 12px 4px; }
 .composer-row { display: flex; align-items: flex-end; gap: 6px; border: 1px solid var(--sc-border); border-radius: 22px; background: var(--sc-bg-2); padding: 6px 8px; box-shadow: var(--sc-shadow-sm); }
 .composer-field { position: relative; flex: 1; min-width: 0; }
 .composer-ta { width: 100%; resize: none; border: 0; border-radius: 16px; background: transparent; color: var(--sc-fg); padding: 8px 6px; font: inherit; font-size: 16px; line-height: 1.4; max-height: 240px; }
@@ -1477,3 +1477,6 @@ a.chip.mention { text-decoration: none; }
 @media (min-width: 700px) { .composer-sheet { left: auto; bottom: 72px; width: 320px; } }
 @media (max-width: 640px) { .composer { padding-inline: 8px; } .composer-row { gap: 4px; padding-inline: 6px; } .composer .icon-btn { width: 36px; height: 36px; } }
 @media (prefers-reduced-motion: reduce) { .composer-sheet { animation: none; } }
+
+.activity-badge { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.events-badge { white-space: nowrap; opacity: .78; }
