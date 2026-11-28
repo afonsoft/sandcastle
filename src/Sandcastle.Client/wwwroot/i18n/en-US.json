@@ -1317,5 +1317,14 @@
   "projects.save_file": "Save file",
   "projects.archive": "Archive project",
   "projects.open_coordinator": "Open coordinator",
-  "sidebar.projects": "Projects"
+  "sidebar.projects": "Projects",
+  "conv.tab_progress": "Progress",
+  "progress.evidence": "Run evidence",
+  "progress.kind": "Evidence type",
+  "progress.provenance": "Provenance",
+  "progress.upload": "Upload evidence",
+  "progress.no_evidence": "No evidence attached yet.",
+  "progress.download": "Download",
+  "progress.timeline": "Progress timeline",
+  "progress.uploaded": "Evidence uploaded."
 }

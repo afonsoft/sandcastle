@@ -1317,5 +1317,14 @@
   "projects.save_file": "Salva file",
   "projects.archive": "Archivia progetto",
   "projects.open_coordinator": "Apri coordinatore",
-  "sidebar.projects": "Progetti"
+  "sidebar.projects": "Progetti",
+  "conv.tab_progress": "Avanzamento",
+  "progress.evidence": "Evidenze della run",
+  "progress.kind": "Tipo di evidenza",
+  "progress.provenance": "Provenienza",
+  "progress.upload": "Carica evidenza",
+  "progress.no_evidence": "Nessuna evidenza allegata.",
+  "progress.download": "Scarica",
+  "progress.timeline": "Cronologia avanzamento",
+  "progress.uploaded": "Evidenza caricata."
 }

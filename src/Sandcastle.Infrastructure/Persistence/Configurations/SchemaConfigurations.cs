@@ -565,3 +565,17 @@ public sealed class ProjectFileConfiguration : IEntityTypeConfiguration<ProjectF
         b.HasIndex(e => new { e.ProjectId, e.Path }).IsUnique();
     }
 }
+public sealed class RunEvidenceConfiguration : IEntityTypeConfiguration<RunEvidenceRecord>
+{
+    public void Configure(EntityTypeBuilder<RunEvidenceRecord> b)
+    {
+        b.ToTable("run_evidence");
+        b.HasKey(e => e.Id);
+        b.Property(e => e.Kind).HasMaxLength(20);
+        b.Property(e => e.Name).HasMaxLength(240);
+        b.Property(e => e.ContentType).HasMaxLength(120);
+        b.Property(e => e.Provenance).HasMaxLength(400);
+        b.Property(e => e.CreatedByUserId).HasMaxLength(64);
+        b.HasIndex(e => e.ConversationId);
+    }
+}

@@ -1317,5 +1317,14 @@
   "projects.save_file": "ファイル保存",
   "projects.archive": "プロジェクトをアーカイブ",
   "projects.open_coordinator": "コーディネーターを開く",
-  "sidebar.projects": "プロジェクト"
+  "sidebar.projects": "プロジェクト",
+  "conv.tab_progress": "進捗",
+  "progress.evidence": "実行エビデンス",
+  "progress.kind": "エビデンス種別",
+  "progress.provenance": "由来",
+  "progress.upload": "エビデンスをアップロード",
+  "progress.no_evidence": "エビデンスはまだありません。",
+  "progress.download": "ダウンロード",
+  "progress.timeline": "進捗タイムライン",
+  "progress.uploaded": "エビデンスをアップロードしました。"
 }

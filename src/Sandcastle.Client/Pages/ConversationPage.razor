@@ -126,7 +126,11 @@
                 }
             </div>
             <div class="tab-body" role="tabpanel">
-                @if (_tab == "ide")
+                @if (_tab == "progress")
+                {
+                    <ProgressTab State="State" />
+                }
+                else if (_tab == "ide")
                 {
                     @* SPEC-42 RF-002: workbench IDE na ordem
                        chat | ide | terminal | … *@
@@ -191,7 +195,7 @@
 
     private static readonly (string Tab, string Label)[] _tabs =
     [
-        ("ide", "conv.tab_ide"),
+        ("ide", "conv.tab_ide"), ("progress", "conv.tab_progress"),
         ("terminal", "conv.tab_terminal"), ("browser", "conv.tab_browser"), ("desktop", "conv.tab_desktop"), ("files", "conv.tab_files"),
         ("diff", "conv.tab_diff"), ("commits", "conv.tab_commits"), ("branches", "conv.tab_branches"), ("plan", "conv.tab_plan"), ("usage", "conv.tab_usage"),
         ("jobs", "conv.tab_jobs"), ("mcps", "conv.tab_mcps"), ("info", "conv.tab_info"), ("insights", "conv.tab_insights"),

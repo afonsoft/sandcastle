@@ -1317,5 +1317,14 @@
   "projects.save_file": "保存文件",
   "projects.archive": "归档项目",
   "projects.open_coordinator": "打开协调者",
-  "sidebar.projects": "项目"
+  "sidebar.projects": "项目",
+  "conv.tab_progress": "进度",
+  "progress.evidence": "运行证据",
+  "progress.kind": "证据类型",
+  "progress.provenance": "来源",
+  "progress.upload": "上传证据",
+  "progress.no_evidence": "尚未附加证据。",
+  "progress.download": "下载",
+  "progress.timeline": "进度时间线",
+  "progress.uploaded": "证据已上传。"
 }

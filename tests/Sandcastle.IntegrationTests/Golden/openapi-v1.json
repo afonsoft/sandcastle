@@ -2909,6 +2909,56 @@
         },
         "type": "object"
       },
+      "RunEvidenceUploadRequest": {
+        "description": "SPEC-196 upload payload.",
+        "properties": {
+          "content_base64": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "content_type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provenance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "redacted": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "content_type",
+          "content_base64",
+          "provenance",
+          "redacted"
+        ],
+        "type": "object"
+      },
       "RuntimeIdRequest": {
         "description": "Runtime operation target.",
         "properties": {
@@ -6537,6 +6587,113 @@
           }
         },
         "summary": "POST /api/v1/app-conversations/stream-start",
+        "tags": [
+          "Conversations"
+        ]
+      }
+    },
+    "/api/v1/app-conversations/{conversationId}/evidence": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "summary": "GET /api/v1/app-conversations/{conversationId:guid}/evidence/",
+        "tags": [
+          "Conversations"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunEvidenceUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "summary": "POST /api/v1/app-conversations/{conversationId:guid}/evidence/",
+        "tags": [
+          "Conversations"
+        ]
+      }
+    },
+    "/api/v1/app-conversations/{conversationId}/evidence/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "summary": "GET /api/v1/app-conversations/{conversationId:guid}/evidence/{id:guid}",
         "tags": [
           "Conversations"
         ]

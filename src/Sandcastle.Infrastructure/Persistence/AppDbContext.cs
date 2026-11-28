@@ -70,6 +70,7 @@ public class AppDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<ProjectWorkerRecord> ProjectWorkers => Set<ProjectWorkerRecord>();
     public DbSet<ProjectMemoryRecord> ProjectMemories => Set<ProjectMemoryRecord>();
     public DbSet<ProjectFileRecord> ProjectFiles => Set<ProjectFileRecord>();
+    public DbSet<RunEvidenceRecord> RunEvidence => Set<RunEvidenceRecord>();
 
     /// <summary>Sandbox containers bound to conversations.</summary>
     public DbSet<Sandcastle.Infrastructure.Sandbox.SandboxRecord> Sandboxes =>
