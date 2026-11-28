@@ -507,11 +507,11 @@ details.ev-details summary { cursor: pointer; color: var(--sc-fg-dim); font-size
 .attention-count { position: absolute; top: -2px; right: -2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--sc-red); color: #fff; font-size: 10px; font-weight: 600; line-height: 14px; text-align: center; }
 
 /* SPEC-45 composer */
-.composer { display: flex; flex-direction: column; border-top: 1px solid var(--sc-border); background: var(--sc-bg); padding: 8px 12px 4px; }
-.composer-row { display: flex; align-items: flex-end; gap: 8px; }
-.composer-field { position: relative; flex: 1; }
-.composer-ta { width: 100%; resize: none; border: 1px solid var(--sc-border); border-radius: var(--sc-radius); background: var(--sc-bg-2); color: var(--sc-fg); padding: 8px 10px; font: inherit; line-height: 1.4; max-height: 240px; }
-.composer-ta:focus { outline: none; border-color: var(--sc-accent); }
+.composer { display: flex; flex-direction: column; position: relative; border-top: 1px solid var(--sc-border); background: var(--sc-bg); padding: 8px 12px 4px; }
+.composer-row { display: flex; align-items: flex-end; gap: 6px; border: 1px solid var(--sc-border); border-radius: 22px; background: var(--sc-bg-2); padding: 6px 8px; box-shadow: var(--sc-shadow-sm); }
+.composer-field { position: relative; flex: 1; min-width: 0; }
+.composer-ta { width: 100%; resize: none; border: 0; border-radius: 16px; background: transparent; color: var(--sc-fg); padding: 8px 6px; font: inherit; font-size: 16px; line-height: 1.4; max-height: 240px; }
+.composer-ta:focus { outline: none; }
 .composer-foot { display: flex; gap: 8px; justify-content: flex-end; padding-top: 2px; }
 .composer-foot .char-count { font-size: 10px; color: var(--sc-fg-dim); }
 .composer-foot .sending { font-size: 10px; color: var(--sc-accent); }
@@ -1006,7 +1006,7 @@ a.chip.mention { text-decoration: none; }
 
 /* --- composer --- */
 .composer-actions { display: flex; gap: 8px; align-items: center; }
-.send-btn { margin-left: auto; }
+.send-btn { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; display: inline-grid; place-items: center; padding: 0; }
 
 /* --- misc --- */
 .muted { color: var(--sc-fg-dim); }
@@ -1466,3 +1466,14 @@ a.chip.mention { text-decoration: none; }
   .ev-card pre { max-width: 100%; overflow-x: auto; }
   .tc-activity { flex-basis: 100%; order: 5; }
 }
+
+/* Mobile-first icon composer + slide-up action sheet. */
+.composer-plus { width: 36px; height: 36px; border-radius: 50%; background: var(--sc-bg-hover); color: var(--sc-fg); }
+.composer-sheet-backdrop { position: fixed; inset: 0; z-index: 80; border: 0; background: rgb(0 0 0 / 32%); }
+.composer-sheet { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 81; display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--sc-border); border-radius: 20px; background: var(--sc-bg); box-shadow: var(--sc-shadow-md); animation: composer-sheet-in .16s ease-out; }
+.composer-sheet-item { display: flex; align-items: center; gap: 12px; min-height: 44px; width: 100%; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--sc-fg); font: inherit; text-align: left; cursor: pointer; }
+.composer-sheet-item:hover, .composer-sheet-item:focus-visible { background: var(--sc-bg-hover); outline: none; }
+@keyframes composer-sheet-in { from { transform: translateY(18px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@media (min-width: 700px) { .composer-sheet { left: auto; bottom: 72px; width: 320px; } }
+@media (max-width: 640px) { .composer { padding-inline: 8px; } .composer-row { gap: 4px; padding-inline: 6px; } .composer .icon-btn { width: 36px; height: 36px; } }
+@media (prefers-reduced-motion: reduce) { .composer-sheet { animation: none; } }
