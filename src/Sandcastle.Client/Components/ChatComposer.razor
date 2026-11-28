@@ -35,23 +35,16 @@
         </div>
     }
     <div class="composer-row">
-        @if (ConversationId is not null)
-        {
-            <label class="icon-btn attach-btn" title="@L["composer.attach"]">
-                <Icon Name="plus" Size="16" />
-                <InputFile OnChange="OnFileAsync" style="display:none"
-                           aria-label="@L["composer.attach"]" />
-            </label>
-        }
-        @* SPEC-157 RF-004: prompt picker — insere prompt salvo do workspace. *@
-        @if (_prompts.Count > 0)
-        {
-            <button class="icon-btn" title="@L["composer.prompts"]"
-                    aria-label="@L["composer.prompts"]"
-                    @onclick="() => _promptOpen = !_promptOpen">
-                <Icon Name="box" Size="16" />
-            </button>
-        }
+        <button type="button" class="icon-btn composer-plus" title="@L["composer.menu"]"
+                aria-label="@L["composer.menu"]" aria-expanded="@_menuOpen"
+                @onclick="() => _menuOpen = !_menuOpen">
+            <Icon Name="plus" Size="18" />
+        </button>
+        <button type="button" class="icon-btn" title="@L["composer.commands"]"
+                aria-label="@L["composer.commands"]"
+                @onclick="OpenSlashFromToolbarAsync">
+            <Icon Name="zap" Size="16" />
+        </button>
         <div class="composer-field">
             @if (_promptOpen)
             {
@@ -131,6 +124,45 @@
         <span class="char-count">@_text.Length</span>
         @if (Sending) { <span class="sending">@L["composer.sending"]</span> }
     </div>
+    @if (_menuOpen)
+    {
+        <button type="button" class="composer-sheet-backdrop" aria-label="@L["composer.menu"]"
+                @onclick="() => _menuOpen = false"></button>
+        <div class="composer-sheet" role="menu" aria-label="@L["composer.menu"]">
+            @if (ConversationId is not null)
+            {
+                <label class="composer-sheet-item" role="menuitem">
+                    <Icon Name="file" Size="18" />
+                    <span>@L["composer.attach"]</span>
+                    <InputFile OnChange="OnFileAsync" style="display:none"
+                               aria-label="@L["composer.attach"]" />
+                </label>
+                <button type="button" class="composer-sheet-item" role="menuitem"
+                        @onclick='() => InsertMentionProbe("repo")'>
+                    <Icon Name="folder" Size="18" />
+                    <span>@L["composer.mention_repository"]</span>
+                </button>
+                <button type="button" class="composer-sheet-item" role="menuitem"
+                        @onclick='() => InsertMentionProbe("")'>
+                    <Icon Name="search" Size="18" />
+                    <span>@L["composer.files"]</span>
+                </button>
+            }
+            <button type="button" class="composer-sheet-item" role="menuitem"
+                    @onclick="OpenSlashFromToolbarAsync">
+                <Icon Name="zap" Size="18" />
+                <span>@L["composer.commands"]</span>
+            </button>
+            @if (_prompts.Count > 0)
+            {
+                <button type="button" class="composer-sheet-item" role="menuitem"
+                        @onclick="OpenPromptsFromMenu">
+                    <Icon Name="box" Size="18" />
+                    <span>@L["composer.prompts"]</span>
+                </button>
+            }
+        </div>
+    }
 </div>
 
 @code {
@@ -153,6 +185,7 @@
     private string _text = "";
     private string _voiceBase = "";
     private bool _promptOpen;
+    private bool _menuOpen;
 
     /// <summary>SPEC-159 RF-003: transcript concatena ao texto base
     /// capturado no início do ditado (não substitui, não envia).</summary>
@@ -181,6 +214,26 @@
         Toasts.Warn(L[key]);
     }
     private List<WorkspaceItemDto> _prompts = [];
+
+    private async Task OpenSlashFromToolbarAsync()
+    {
+        _menuOpen = false;
+        _slashQuery = "";
+        await OpenSlash();
+    }
+
+    private void OpenPromptsFromMenu()
+    {
+        _menuOpen = false;
+        _promptOpen = !_promptOpen;
+    }
+
+    private void InsertMentionProbe(string query)
+    {
+        _menuOpen = false;
+        _text += (_text.Length > 0 && !_text.EndsWith(' ') ? " " : "") + "@" + query;
+        UpdatePopups();
+    }
 
     private void PickPrompt(WorkspaceItemDto pr)
     {
