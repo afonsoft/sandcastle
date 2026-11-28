@@ -1,0 +1,81 @@
+@using Sandcastle.Client.Services
+@inject SandcastleApiClient Api
+@inject LocalizationService L
+@inject ToastService Toasts
+
+<div>
+    <section class="panel">
+        <h3>@L["progress.evidence"]</h3>
+        <div class="form-grid">
+            <select @bind="_kind" aria-label="@L["progress.kind"]">
+                <option value="screenshot">screenshot</option><option value="video">video</option>
+                <option value="log">log</option><option value="diff">diff</option><option value="report">report</option>
+            </select>
+            <select @bind="_provenance" aria-label="@L["progress.provenance"]">
+                <option value="browser">browser</option><option value="desktop">desktop</option><option value="terminal">terminal</option><option value="manual">manual</option>
+            </select>
+            <InputFile OnChange="UploadAsync" aria-label="@L["progress.upload"]" />
+        </div>
+        @if (_evidence is null) { <p>@L["common.loading"]</p> }
+        else if (_evidence.Count == 0) { <p class="empty-state">@L["progress.no_evidence"]</p> }
+        else
+        {
+            <table class="table"><tbody>
+            @foreach (var e in _evidence)
+            {
+                <tr><td><span class="badge">@e.Kind</span></td><td>@e.Name</td><td>@e.Provenance</td><td>@e.SizeBytes</td><td><a href="@e.DownloadUrl">@L["progress.download"]</a></td></tr>
+            }
+            </tbody></table>
+        }
+    </section>
+    <section class="panel">
+        <h3>@L["progress.timeline"]</h3>
+        @foreach (var item in Timeline())
+        {
+            <div><span class="badge">@item.Kind</span> <code>@item.Text</code></div>
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ConversationStateService State { get; set; } = default!;
+    private IReadOnlyList<RunEvidenceDto>? _evidence;
+    private string _kind = "log";
+    private string _provenance = "terminal";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (State.Conversation is not null)
+            _evidence = await Api.ListRunEvidenceAsync(State.Conversation.Id);
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        await using var stream = e.File.OpenReadStream(2 * 1024 * 1024);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        if (State.Conversation is not null && await Api.UploadRunEvidenceAsync(
+            State.Conversation.Id, _kind, e.File.Name,
+            e.File.ContentType, ms.ToArray(), _provenance))
+        {
+            Toasts.Success(L["progress.uploaded"]);
+            _evidence = await Api.ListRunEvidenceAsync(State.Conversation.Id);
+        }
+    }
+
+    private IEnumerable<(string Kind, string Text)> Timeline()
+    {
+        foreach (var ev in State.Events.TakeLast(80))
+        {
+            var text = ev.ToolCommand() ?? ev.ToolName();
+            if (!string.IsNullOrWhiteSpace(text))
+                yield return (ev.Kind, Cap(text));
+            else if (ev.Kind.Contains("phase", StringComparison.OrdinalIgnoreCase)
+                || ev.Kind.Contains("run", StringComparison.OrdinalIgnoreCase))
+                yield return (ev.Kind, Cap(ev.Str("phase") ?? ev.Str("status") ?? ev.MessageText()));
+        }
+    }
+
+    private static string Cap(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "" : value.Length <= 180 ? value : value[..180] + "…";
+}

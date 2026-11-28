@@ -1317,5 +1317,14 @@
   "projects.save_file": "Guardar archivo",
   "projects.archive": "Archivar proyecto",
   "projects.open_coordinator": "Abrir coordinador",
-  "sidebar.projects": "Proyectos"
+  "sidebar.projects": "Proyectos",
+  "conv.tab_progress": "Progreso",
+  "progress.evidence": "Evidencia de ejecución",
+  "progress.kind": "Tipo de evidencia",
+  "progress.provenance": "Origen",
+  "progress.upload": "Subir evidencia",
+  "progress.no_evidence": "No hay evidencia adjunta.",
+  "progress.download": "Descargar",
+  "progress.timeline": "Cronología de progreso",
+  "progress.uploaded": "Evidencia subida."
 }

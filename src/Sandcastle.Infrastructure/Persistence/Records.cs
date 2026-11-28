@@ -748,3 +748,18 @@ public sealed class ProjectFileRecord
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
+/// <summary>SPEC-196: durable binary/text evidence artifact metadata and content.</summary>
+public sealed class RunEvidenceRecord
+{
+    public required Guid Id { get; set; }
+    public required Guid ConversationId { get; set; }
+    public required string Kind { get; set; }
+    public required string Name { get; set; }
+    public required string ContentType { get; set; }
+    public required byte[] Content { get; set; }
+    public int SizeBytes { get; set; }
+    public string? Provenance { get; set; }
+    public bool Redacted { get; set; }
+    public string? CreatedByUserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}

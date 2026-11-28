@@ -1842,6 +1842,32 @@ public sealed class SandcastleApiClient(HttpClient http)
         return await http.GetFromJsonAsync<JsonElement>(url, ct);
     }
 
+    // ---- run evidence (SPEC-196) --------------------------------------
+
+    /// <summary>SPEC-196: list evidence metadata for a conversation.</summary>
+    public async Task<IReadOnlyList<RunEvidenceDto>> ListRunEvidenceAsync(
+        string conversationId, CancellationToken ct = default) =>
+        await http.GetFromJsonAsync<List<RunEvidenceDto>>(
+            $"/api/v1/app-conversations/{conversationId}/evidence", Json, ct) ?? [];
+
+    /// <summary>SPEC-196: upload evidence as bounded base64 content.</summary>
+    public async Task<bool> UploadRunEvidenceAsync(
+        string conversationId, string kind, string name, string contentType,
+        byte[] content, string provenance, CancellationToken ct = default)
+    {
+        var resp = await http.PostAsJsonAsync(
+            $"/api/v1/app-conversations/{conversationId}/evidence", new
+            {
+                kind,
+                name,
+                content_type = contentType,
+                content_base64 = Convert.ToBase64String(content),
+                provenance,
+                redacted = true,
+            }, Json, ct);
+        return resp.IsSuccessStatusCode;
+    }
+
     // ---- projects (SPEC-195) -------------------------------------------
 
     /// <summary>SPEC-195: list active project workspaces.</summary>
@@ -2649,6 +2675,12 @@ public sealed record PromptPackDto(
     string? HarnessRules, string? PlanModePrompt, string? BuildModePrompt,
     string? AdvisorPrompt, string? PermissionJudgePrompt,
     int Version, bool Active, DateTimeOffset CreatedAt);
+
+/// <summary>SPEC-196: evidence artifact metadata.</summary>
+public sealed record RunEvidenceDto(
+    Guid Id, Guid ConversationId, string Kind, string Name,
+    string ContentType, int SizeBytes, string? Provenance, bool Redacted,
+    DateTimeOffset CreatedAt, string DownloadUrl);
 
 /// <summary>SPEC-195: project workspace.</summary>
 public sealed record ProjectDto(

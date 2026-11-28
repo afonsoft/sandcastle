@@ -444,6 +444,7 @@ internal static class ProgramParts
         app.MapAlertEndpoints(); // SPEC-151: alert integrations
         app.MapWorkspaceEndpoints(); // SPEC-157: workspace items
         app.MapProjectEndpoints(); // SPEC-195: project workspaces
+        app.MapRunEvidenceEndpoints(); // SPEC-196: run evidence artifacts
         app.MapEvalEndpoints(); // SPEC-152: benchmark/eval harness
         app.MapOutpostEndpoints(); // SPEC-153: outposts self-hosted
         app.MapHub<ConversationHub>("/hubs/conversations");

@@ -1317,5 +1317,14 @@
   "projects.save_file": "Speichern",
   "projects.archive": "Projekt archivieren",
   "projects.open_coordinator": "Koordinator öffnen",
-  "sidebar.projects": "Projekte"
+  "sidebar.projects": "Projekte",
+  "conv.tab_progress": "Fortschritt",
+  "progress.evidence": "Lauf-Nachweise",
+  "progress.kind": "Nachweistyp",
+  "progress.provenance": "Herkunft",
+  "progress.upload": "Nachweis hochladen",
+  "progress.no_evidence": "Noch keine Nachweise.",
+  "progress.download": "Herunterladen",
+  "progress.timeline": "Fortschrittsverlauf",
+  "progress.uploaded": "Nachweis hochgeladen."
 }
