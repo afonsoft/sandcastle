@@ -134,25 +134,17 @@ Guias completos de instalação:
 
 ## Screenshots
 
-| Home | Conversa (run real do agente) | Autenticação |
+Capturas atuais da interface local (SPECs 194–198):
+
+| Home | Progresso da conversa | Projetos |
 |---|---|---|
-| ![home](docs/images/app-home.png) | ![conversation](docs/images/conversation.png) | ![auth](docs/images/auth.png) |
+| ![home](docs/assets/screenshots/home-desktop.png) | ![progress](docs/assets/screenshots/conversation-progress-desktop.png) | ![projects](docs/assets/screenshots/projects-desktop.png) |
 
-| Configurações | MCP | Skills | Automações |
-|---|---|---|---|
-| ![settings](docs/images/settings.png) | ![settings-mcp](docs/images/settings-mcp.png) | ![settings-skills](docs/images/settings-skills.png) | ![automations](docs/images/app-automations.png) |
+| Configurações | Home mobile |
+|---|---|
+| ![settings](docs/assets/screenshots/settings-desktop.png) | ![mobile](docs/assets/screenshots/home-mobile.png) |
 
-| Admin | Usuários | Auditoria | Segurança |
-|---|---|---|---|
-| ![admin](docs/images/admin.png) | ![users](docs/images/admin-users.png) | ![audit](docs/images/admin-audit.png) | ![security](docs/images/admin-security.png) |
-
-| Uso administrativo |
-|---|
-| ![usage](docs/images/admin-usage.png) |
-
-| Desktop ao vivo do sandbox (noVNC — SPEC-113) |
-|---|
-| ![desktop](docs/images/desktop-novnc.png) |
+Mais contexto visual: [docs/features/visual-parity.md](docs/features/visual-parity.md).
 
 ## Layout do repositório
 

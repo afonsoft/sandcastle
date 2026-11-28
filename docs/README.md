@@ -22,6 +22,10 @@
   revert com drift guard (SPEC-43).
 - [features/attention-inbox.md](features/attention-inbox.md) — inbox de
   conversas aguardando você + `ask_user` (SPEC-44).
+- [features/visual-parity.md](features/visual-parity.md) — capturas atuais home/progresso/projetos/settings/mobile e superfícies validadas (SPEC-198).
+- [projects.md](projects.md) — workspaces de projeto, memória/arquivos compartilhados e workers coordenados (SPEC-195).
+- [run-evidence.md](run-evidence.md) — evidências de run na aba Progresso, limites e segurança (SPEC-196).
+- [model-instructions.md](model-instructions.md) — overlays de instruções por provider/modelo com fallback seguro (SPEC-197).
 - [features/navigation-shell.md](features/navigation-shell.md) — shell estilo Devin, breadcrumbs, command center, focus mode e telemetria UX (SPEC-179).
 - [features/settings-control-center.md](features/settings-control-center.md) — seções de settings, provider connections tipadas, LLM/agent profiles e seleção de perfil em runtime (SPEC-180).
 - [features/agent-definitions-prompt-runtime.md](features/agent-definitions-prompt-runtime.md) — catálogo persistente de agent definitions, prompt packs versionados e runtime seguro de personas/skills (SPEC-181).
