@@ -94,7 +94,7 @@ public static class WorkspaceEndpoints
         else if (scope == "org")
             q = q.Where(i => i.OrgId != null);
 
-        var items = await q.OrderBy(i => i.Name)
+        var rows = await q.OrderBy(i => i.Name)
             .Select(i => new
             {
                 i.Id,
@@ -104,7 +104,15 @@ public static class WorkspaceEndpoints
                 i.UpdatedAt,
                 i.BodyJson,
             }).ToListAsync(ct);
-        return Results.Ok(items);
+        return Results.Ok(rows.Select(i => new
+        {
+            i.Id,
+            i.Kind,
+            i.Name,
+            i.scope,
+            i.UpdatedAt,
+            body = System.Text.Json.JsonDocument.Parse(i.BodyJson).RootElement,
+        }));
     }
 
     private static async Task<IResult> CreateItemAsync(

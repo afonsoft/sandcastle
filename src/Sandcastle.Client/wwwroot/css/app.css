@@ -156,6 +156,7 @@ pre, code { font-family: var(--sc-mono); font-size: 12.5px; }
 .side-nav a:hover, .side-nav a.active { background: var(--sc-bg-hover); color: var(--sc-fg); text-decoration: none; }
 .side-nav .spacer { flex: 1; }
 .content { flex: 1; min-width: 0; overflow: auto; }
+.content:has(> .conv-page) { overflow: hidden; }
 
 /* ---------- home ---------- */
 .home-wrap { max-width: 860px; margin: 0 auto; padding: 40px 24px; }

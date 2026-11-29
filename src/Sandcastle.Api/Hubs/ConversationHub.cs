@@ -83,7 +83,7 @@ public sealed class ConversationHub(
 
     /// <summary>Envia mensagem do usuário (aparece no stream como MessageEvent).</summary>
     public async Task SendUserMessage(
-        Guid conversationId, string content, CancellationToken ct)
+        Guid conversationId, string content)
     {
         var message = new MessageEvent
         {
@@ -94,7 +94,7 @@ public sealed class ConversationHub(
                 content = new[] { new { type = "text", text = content } },
             }, EventJson.Options),
         };
-        await events.AppendAsync(conversationId, message, ct);
+        await events.AppendAsync(conversationId, message, Context.ConnectionAborted);
     }
 
     /// <summary>
@@ -102,30 +102,29 @@ public sealed class ConversationHub(
     /// que aguarda a ação pendente (SPEC-09 RF-004).
     /// </summary>
     public async Task ConfirmAction(
-        Guid conversationId, string actionId, bool approved, string? reason,
-        CancellationToken ct) =>
+        Guid conversationId, string actionId, bool approved, string? reason) =>
         await runnerHost.ConfirmActionAsync(
-            conversationId, actionId, approved, reason, ct);
+            conversationId, actionId, approved, reason, Context.ConnectionAborted);
 
     /// <summary>Interrompe o run corrente com graça (SPEC-09).</summary>
-    public async Task Interrupt(Guid conversationId, CancellationToken ct) =>
-        await runnerHost.InterruptAsync(conversationId, ct);
+    public async Task Interrupt(Guid conversationId) =>
+        await runnerHost.InterruptAsync(conversationId, Context.ConnectionAborted);
 
     /// <summary>Pausa o run corrente (resumível) — SPEC-09.</summary>
-    public async Task Pause(Guid conversationId, CancellationToken ct) =>
-        await runnerHost.PauseAsync(conversationId, ct);
+    public async Task Pause(Guid conversationId) =>
+        await runnerHost.PauseAsync(conversationId, Context.ConnectionAborted);
 
     /// <summary>Retoma um run pausado — SPEC-41 RF-005.</summary>
-    public async Task Resume(Guid conversationId, CancellationToken ct) =>
-        await runnerHost.ResumeAsync(conversationId, ct);
+    public async Task Resume(Guid conversationId) =>
+        await runnerHost.ResumeAsync(conversationId, Context.ConnectionAborted);
 
     /// <summary>
     /// SPEC-69 RF-002: Live Takeover - Operador assume o controle manual do terminal/browser.
     /// Pausa o agente para evitar conflitos de input/output no sandbox.
     /// </summary>
-    public async Task AcquireControl(Guid conversationId, string surface, CancellationToken ct)
+    public async Task AcquireControl(Guid conversationId, string surface)
     {
-        await runnerHost.PauseAsync(conversationId, ct);
+        await runnerHost.PauseAsync(conversationId, Context.ConnectionAborted);
     }
 
     /// <summary>
@@ -133,7 +132,7 @@ public sealed class ConversationHub(
     /// Injeta HumanIntervenedObservation no stream e retoma a execução.
     /// </summary>
     public async Task ReleaseControl(
-        Guid conversationId, string surface, string summary, IReadOnlyList<string>? commands, CancellationToken ct)
+        Guid conversationId, string surface, string summary, IReadOnlyList<string>? commands)
     {
         var obs = new HumanIntervenedObservation
         {
@@ -141,13 +140,13 @@ public sealed class ConversationHub(
             Summary = summary,
             CommandsExecuted = commands
         };
-        await events.AppendAsync(conversationId, obs, ct);
-        await runnerHost.ResumeAsync(conversationId, ct);
+        await events.AppendAsync(conversationId, obs, Context.ConnectionAborted);
+        await runnerHost.ResumeAsync(conversationId, Context.ConnectionAborted);
     }
 
     /// <summary>stdin do terminal interativo.</summary>
-    public async Task TerminalIn(Guid conversationId, string data, CancellationToken ct) =>
-        await terminals.WriteAsync(conversationId, data, ct);
+    public async Task TerminalIn(Guid conversationId, string data) =>
+        await terminals.WriteAsync(conversationId, data, Context.ConnectionAborted);
 
     /// <summary>stdout/stderr do terminal (stream para o caller).</summary>
     public IAsyncEnumerable<string> TerminalOut(

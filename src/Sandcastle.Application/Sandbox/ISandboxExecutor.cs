@@ -50,6 +50,15 @@ public interface ISandboxExecutor
     {
         var b64 = Convert.ToBase64String(content);
         var tmp = path + ".upload.b64";
+        var mkdir = await ExecAsync(sandbox,
+            $"mkdir -p -- \"$(dirname -- '{path}')\"",
+            TimeSpan.FromSeconds(30), ct);
+        if (mkdir.ExitCode != 0)
+        {
+            throw new IOException(
+                $"sandbox upload mkdir failed ({path}): {mkdir.StdErr}");
+        }
+
         const int chunk = 64 * 1024;
         for (var i = 0; i < b64.Length; i += chunk)
         {
