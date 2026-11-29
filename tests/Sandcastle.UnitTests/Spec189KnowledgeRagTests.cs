@@ -47,6 +47,9 @@ CREATE TABLE memory_records(id TEXT NOT NULL PRIMARY KEY,org_id TEXT NOT NULL,ke
         var content = "deployment runbook\nrollback instructions\napi_key=supersecretvalue";
         var doc = await svc.IngestDocumentAsync(collection.Id, new("runbook", "repo://runbook.md", content), user, default);
         doc.ShouldNotBeNull(); doc!.ChunkCount.ShouldBe(1); doc.LineageJson.ShouldContain("repo://runbook.md");
+        var listed = await svc.ListCollectionsAsync(user, default);
+        listed.ShouldHaveSingleItem().DocumentCount.ShouldBe(1);
+        listed[0].ChunkCount.ShouldBe(1);
         var response = await svc.QueryAsync(new("rollback", collection.Id, null, 5), user, default);
         response.Mode.ShouldBe("hybrid"); response.EmbeddingAvailable.ShouldBeTrue();
         response.Citations.ShouldContain(c => c.Excerpt.Contains("rollback") && !c.Excerpt.Contains("supersecretvalue"));

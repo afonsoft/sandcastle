@@ -30,7 +30,13 @@ public sealed class AttentionBus : IAttentionBus
     public async IAsyncEnumerable<DateTimeOffset> SubscribeAsync(
         [EnumeratorCancellation] CancellationToken ct)
     {
-        var ch = Channel.CreateUnbounded<DateTimeOffset>();
+        var ch = Channel.CreateBounded<DateTimeOffset>(
+            new BoundedChannelOptions(1)
+            {
+                SingleReader = true,
+                SingleWriter = false,
+                FullMode = BoundedChannelFullMode.DropOldest,
+            });
         var key = Guid.NewGuid();
         _subs[key] = ch;
         try

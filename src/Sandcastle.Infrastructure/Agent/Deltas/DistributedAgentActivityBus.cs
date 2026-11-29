@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using System.Threading.Channels;
 
 using Microsoft.Extensions.Logging;
 
@@ -25,7 +24,6 @@ public sealed class DistributedAgentActivityBus(
 {
     private static readonly JsonSerializerOptions Json = new(
         JsonSerializerDefaults.Web);
-    private readonly ConcurrentDictionary<Guid, Channel<DeltaFrame>> _remote = new();
     private readonly ConcurrentDictionary<Guid, byte> _watched = new();
     private readonly ConcurrentDictionary<Guid, long> _seq = new();
     private readonly ConcurrentDictionary<Guid, SeqReorderBuffer<DeltaFrame>> _ingress = new();
@@ -45,45 +43,12 @@ public sealed class DistributedAgentActivityBus(
         Guid conversationId, [EnumeratorCancellation] CancellationToken ct)
     {
         EnsureWatched(conversationId);
-        var ch = _remote.GetOrAdd(conversationId,
-            _ => Channel.CreateUnbounded<DeltaFrame>());
-
-        // Merge: frames locais + remotos convergem no mesmo yield.
-        var output = Channel.CreateUnbounded<DeltaFrame>();
-        var pumpLocal = Pump(local.SubscribeAsync(conversationId, ct),
-            output.Writer, ct);
-        var pumpRemote = Pump(ch.Reader.ReadAllAsync(ct),
-            output.Writer, ct);
-        try
+        // Frames remotos entram no mesmo fan-out bounded por subscriber dos
+        // frames locais. Isso evita um segundo canal merge unbounded e aplica
+        // a mesma política lossy de stream vivo a frames locais/remotos.
+        await foreach (var f in local.SubscribeAsync(conversationId, ct))
         {
-            await foreach (var f in output.Reader.ReadAllAsync(ct))
-            {
-                yield return f;
-            }
-        }
-        finally
-        {
-            output.Writer.TryComplete();
-            await Task.WhenAll(
-                Swallow(pumpLocal), Swallow(pumpRemote));
-        }
-
-        static async Task Pump(IAsyncEnumerable<DeltaFrame> src,
-            ChannelWriter<DeltaFrame> dst, CancellationToken ct)
-        {
-            await foreach (var f in src.WithCancellation(ct))
-            {
-                dst.TryWrite(f);
-            }
-        }
-
-        static async Task Swallow(Task t)
-        {
-            try
-            {
-                await t;
-            }
-            catch (OperationCanceledException) { /* cancelamento esperado */ }
+            yield return f;
         }
     }
 
@@ -117,18 +82,14 @@ public sealed class DistributedAgentActivityBus(
             if (w.Seq is not { } seq)
             {
                 // Réplica antiga (sem seq): entrega direta, sem reorder.
-                _remote.GetOrAdd(conversationId,
-                    static _ => Channel.CreateUnbounded<DeltaFrame>())
-                    .Writer.TryWrite(w.Frame);
+                local.Publish(conversationId, w.Frame);
                 return;
             }
 
             var ingress = _ingress.GetOrAdd(conversationId, id =>
                 new SeqReorderBuffer<DeltaFrame>((f, _) =>
                 {
-                    _remote.GetOrAdd(id,
-                        static _ => Channel.CreateUnbounded<DeltaFrame>())
-                        .Writer.TryWrite(f);
+                    local.Publish(id, f);
                     return Task.CompletedTask;
                 }));
             await ingress.EnqueueAsync(seq, w.Frame, t);

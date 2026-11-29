@@ -14,7 +14,11 @@ public sealed class ConversationStateService : IAsyncDisposable
     private readonly ConversationHubClient _hub;
     private readonly ToastService? _toasts;
     private readonly List<ClientEvent> _events = [];
+    private readonly HashSet<string> _eventIds = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _openGate = new(1, 1);
+    private const int TerminalBufferMaxChars = 128 * 1024;
+    private const int MaxRetainedEvents = 1000;
+    private const int MaxRetainedScreenshots = 20;
     private CancellationTokenSource? _cts;
 
     public ConversationStateService(
@@ -29,7 +33,7 @@ public sealed class ConversationStateService : IAsyncDisposable
     /// <summary>Disparado após qualquer mutação de estado relevante.</summary>
     public event Action? Changed;
 
-    /// <summary>Eventos da conversa, em ordem de chegada.</summary>
+    /// <summary>Eventos recentes retidos para renderização, em ordem de chegada (janela limitada).</summary>
     public IReadOnlyList<ClientEvent> Events => _events;
 
     /// <summary>
@@ -146,6 +150,7 @@ public sealed class ConversationStateService : IAsyncDisposable
     private void ResetConversationState()
     {
         _events.Clear();
+        _eventIds.Clear();
         _deltas.Clear();
         _liveDeltas.Clear();
         _reasoning.Clear();
@@ -327,9 +332,9 @@ public sealed class ConversationStateService : IAsyncDisposable
     /// <summary>Aplica um evento ao estado derivado (único writer).</summary>
     internal void Apply(ClientEvent e)
     {
-        if (_events.Any(x => x.Id == e.Id))
+        if (!_eventIds.Add(e.Id))
         {
-            return; // dedup backlog/live overlap
+            return; // dedup backlog/live overlap em O(1), não O(eventos)
         }
 
         LastEventAt = DateTimeOffset.UtcNow;
@@ -344,6 +349,7 @@ public sealed class ConversationStateService : IAsyncDisposable
         }
 
         _events.Add(e);
+        TrimRetainedEvents();
         switch (e.Kind)
         {
             case "ConversationStateUpdateEvent":
@@ -354,6 +360,10 @@ public sealed class ConversationStateService : IAsyncDisposable
                 if (ExecutionStatus is "FINISHED" or "READY" or "ERROR" or "STOPPED")
                 {
                     CurrentActivity = null;
+                    _deltas.Clear();
+                    _liveDeltas.Clear();
+                    _reasoning.Clear();
+                    _liveReasoning.Clear();
                 }
                 break;
 
@@ -386,9 +396,27 @@ public sealed class ConversationStateService : IAsyncDisposable
                 CurrentActivity = e.ToolName() ?? e.Kind;
                 if (e.ToolCommand() is { } cmd)
                 {
-                    TerminalBuffer.AppendLine($"$ {cmd}");
+                    AppendTerminalLine($"$ {cmd}");
                 }
                 break;
+        }
+    }
+
+    private void TrimRetainedEvents()
+    {
+        while (_events.Count > MaxRetainedEvents)
+        {
+            _eventIds.Remove(_events[0].Id);
+            _events.RemoveAt(0);
+        }
+    }
+
+    private void AppendTerminalLine(string? text)
+    {
+        TerminalBuffer.AppendLine(text);
+        if (TerminalBuffer.Length > TerminalBufferMaxChars)
+        {
+            TerminalBuffer.Remove(0, TerminalBuffer.Length - (TerminalBufferMaxChars / 2));
         }
     }
 
@@ -451,7 +479,7 @@ public sealed class ConversationStateService : IAsyncDisposable
     {
         if (obs.ValueKind == JsonValueKind.String)
         {
-            TerminalBuffer.AppendLine(obs.GetString());
+            AppendTerminalLine(obs.GetString());
             return;
         }
 
@@ -463,6 +491,11 @@ public sealed class ConversationStateService : IAsyncDisposable
         if (obs.TryGetProperty("screenshot_base64", out var shot))
         {
             Screenshots.Add(shot.GetString() ?? "");
+            while (Screenshots.Count > MaxRetainedScreenshots)
+            {
+                Screenshots.RemoveAt(0);
+            }
+
             return;
         }
 
@@ -470,11 +503,11 @@ public sealed class ConversationStateService : IAsyncDisposable
             && o.ValueKind == JsonValueKind.String)
         {
             // bash/file obs: { exit_code, output, error, timed_out }
-            TerminalBuffer.AppendLine(o.GetString());
+            AppendTerminalLine(o.GetString());
             return;
         }
 
-        TerminalBuffer.AppendLine(obs.ToString());
+        AppendTerminalLine(obs.ToString());
     }
 
     private void ApplyDiagnostic(ClientEvent e)
