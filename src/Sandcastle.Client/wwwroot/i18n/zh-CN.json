@@ -1328,5 +1328,6 @@
   "workspace.title": "工作区",
   "workspace.tools_desc": "描述",
   "workspace.tools_server": "服务器",
-  "workspace.tools_tool": "工具"
+  "workspace.tools_tool": "工具",
+  "conv.workspace": "工作区"
 }

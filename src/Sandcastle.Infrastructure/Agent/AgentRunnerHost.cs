@@ -141,10 +141,33 @@ public sealed class AgentRunnerHost(
     }
 
     /// <inheritdoc />
-    public Task ResumeAsync(Guid conversationId, CancellationToken ct) =>
+    public async Task ResumeAsync(Guid conversationId, CancellationToken ct)
+    {
+        // A paused run may outlive its sandbox sleep timer. Wake the sandbox
+        // before reconstructing the runner history; otherwise resume fails
+        // with sandbox_not_running even though the workspace is preserved.
+        sleep.CancelSleep(conversationId);
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var conv = await db.Conversations.FindAsync([conversationId], ct);
+            if (conv?.SandboxId is { } sandboxId)
+            {
+                var sandboxes = scope.ServiceProvider
+                    .GetRequiredService<Application.Sandbox.ISandboxService>();
+                var sandbox = await sandboxes.GetAsync(sandboxId, ct);
+                if (sandbox?.Status is Domain.Sandbox.SandboxStatus.Paused
+                    or Domain.Sandbox.SandboxStatus.Stopped)
+                {
+                    await sandboxes.ResumeAsync(sandboxId, ct);
+                }
+            }
+        }
+
         // SPEC-41 RF-005: a history reconstruída do stream é resume-safe —
         // acordar o host equivale a retomar o turno interrompido.
-        NotifyMessageAsync(conversationId, ct);
+        await NotifyMessageAsync(conversationId, ct);
+    }
 
     private async Task AppendControlAsync(
         Guid conversationId, EventBase e, CancellationToken ct)

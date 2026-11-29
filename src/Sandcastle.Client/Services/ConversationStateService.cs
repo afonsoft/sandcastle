@@ -14,6 +14,7 @@ public sealed class ConversationStateService : IAsyncDisposable
     private readonly ConversationHubClient _hub;
     private readonly ToastService? _toasts;
     private readonly List<ClientEvent> _events = [];
+    private readonly SemaphoreSlim _openGate = new(1, 1);
     private CancellationTokenSource? _cts;
 
     public ConversationStateService(
@@ -89,40 +90,81 @@ public sealed class ConversationStateService : IAsyncDisposable
     /// <summary>Carrega conversa + backlog e abre o stream live do hub.</summary>
     public async Task OpenAsync(string conversationId, CancellationToken ct = default)
     {
-        _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        Conversation = await _api.GetConversationAsync(conversationId, _cts.Token);
-        ExecutionStatus = Conversation?.ExecutionStatus ?? "IDLE";
-
-        var backlog = await _api.GetEventsAsync(conversationId, limit: 100, ct: _cts.Token);
-        foreach (var e in backlog)
+        await _openGate.WaitAsync(ct);
+        try
         {
-            Apply(e);
+            var previous = _cts;
+            if (previous is not null)
+            {
+                await previous.CancelAsync();
+            }
+
+            ResetConversationState();
+            var streamCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            _cts = streamCts;
+            Conversation = await _api.GetConversationAsync(conversationId, streamCts.Token);
+            ExecutionStatus = Conversation?.ExecutionStatus ?? "IDLE";
+
+            var backlog = await _api.GetEventsAsync(conversationId, limit: 100, ct: streamCts.Token);
+            foreach (var e in backlog)
+            {
+                Apply(e);
+            }
+
+            LoadingBacklog = false;
+            Changed?.Invoke();
+
+            if (_hub.State != Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connected)
+            {
+                await _hub.StartAsync(streamCts.Token);
+            }
+
+            Connected = true;
+            _hub.ConnectionChanged -= OnHubConnectionChanged;
+            _hub.ConnectionChanged += OnHubConnectionChanged;
+            LastEventAt = DateTimeOffset.UtcNow;
+            Changed?.Invoke();
+
+            // SPEC-41 RF-004: watchdog de stall — avalia o silêncio a cada 5s;
+            // heartbeats de run_progress renovam LastEventAt e mantêm Stalled=false.
+            _ = Task.Run(() => StallWatchdogAsync(streamCts.Token), streamCts.Token);
+
+            var lastId = _events.Count > 0 ? _events[^1].Id : null;
+            _ = Task.Run(() => EventStreamAsync(conversationId, lastId, streamCts.Token),
+                streamCts.Token);
+
+            // SPEC-34: pump do canal de deltas — efêmero, paralelo ao stream
+            // durável; falha dele nunca derruba o stream principal.
+            _ = Task.Run(() => DeltaPumpAsync(conversationId, streamCts.Token), streamCts.Token);
         }
-
-        LoadingBacklog = false;
-        Changed?.Invoke();
-
-        if (_hub.State != Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connected)
+        finally
         {
-            await _hub.StartAsync(_cts.Token);
+            _openGate.Release();
         }
+    }
 
-        Connected = true;
-        _hub.ConnectionChanged += OnHubConnectionChanged;
+    private void ResetConversationState()
+    {
+        _events.Clear();
+        _deltas.Clear();
+        _liveDeltas.Clear();
+        _reasoning.Clear();
+        _liveReasoning.Clear();
+        TerminalBuffer.Clear();
+        Screenshots.Clear();
+        Conversation = null;
+        ExecutionStatus = "IDLE";
+        ErrorMessage = null;
+        PendingAction = null;
+        Plan = [];
+        PromptTokens = 0;
+        CompletionTokens = 0;
+        CostUsd = 0;
+        Connected = false;
+        CurrentActivity = null;
+        LoadingBacklog = true;
+        Stalled = false;
         LastEventAt = DateTimeOffset.UtcNow;
-        Changed?.Invoke();
-
-        // SPEC-41 RF-004: watchdog de stall — avalia o silêncio a cada 5s;
-        // heartbeats de run_progress renovam LastEventAt e mantêm Stalled=false.
-        _ = Task.Run(() => StallWatchdogAsync(_cts.Token), _cts.Token);
-
-        var lastId = _events.Count > 0 ? _events[^1].Id : null;
-        _ = Task.Run(() => EventStreamAsync(conversationId, lastId, _cts.Token),
-            _cts.Token);
-
-        // SPEC-34: pump do canal de deltas — efêmero, paralelo ao stream
-        // durável; falha dele nunca derruba o stream principal.
-        _ = Task.Run(() => DeltaPumpAsync(conversationId, _cts.Token), _cts.Token);
     }
 
     private async Task StallWatchdogAsync(CancellationToken ct)
@@ -305,7 +347,10 @@ public sealed class ConversationStateService : IAsyncDisposable
         switch (e.Kind)
         {
             case "ConversationStateUpdateEvent":
-                ApplyStateUpdate(e.Get("value"));
+                if (e.Str("key") is null or "execution_status")
+                {
+                    ApplyStateUpdate(e.Get("value"));
+                }
                 if (ExecutionStatus is "FINISHED" or "READY" or "ERROR" or "STOPPED")
                 {
                     CurrentActivity = null;
@@ -503,7 +548,8 @@ public sealed class ConversationStateService : IAsyncDisposable
         if (_cts is not null)
         {
             await _cts.CancelAsync();
-            _cts.Dispose();
         }
+
+        _openGate.Dispose();
     }
 }

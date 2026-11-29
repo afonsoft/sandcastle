@@ -279,7 +279,7 @@
     private int _histIdx = -1;
     private string _histSaved = "";
     private readonly List<Attachment> _attachments = [];
-    private bool _firstRender = true;
+    private string? _loadedDraftKey;
 
     /// <summary>Envio em andamento (pai desabilita via Busy? — flag interna).</summary>
     public bool Sending { get; private set; }
@@ -292,8 +292,8 @@
         {
             await LoadPromptsAsync();
         }
-        if (!firstRender || !_firstRender) { return; }
-        _firstRender = false;
+        if (_loadedDraftKey == DraftKey) { return; }
+        _loadedDraftKey = DraftKey;
         try
         {
             _text = await JS.InvokeAsync<string?>("localStorage.getItem",
@@ -302,6 +302,9 @@
                 $"sc.history.{DraftKey}")) is { } h
                 ? h.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList()
                 : [];
+            _attachments.Clear();
+            _treeCache = null;
+            ClosePopups();
             await JS.InvokeVoidAsync("scComposer.grow", _ta);
             StateHasChanged();
         }
