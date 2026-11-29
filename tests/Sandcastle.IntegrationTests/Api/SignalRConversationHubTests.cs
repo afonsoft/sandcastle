@@ -3,10 +3,13 @@ using System.Text.Json;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 
 using Sandcastle.Domain.Events;
+using Sandcastle.Infrastructure.Conversations;
+using Sandcastle.Infrastructure.Persistence;
 
 namespace Sandcastle.IntegrationTests.Api;
 
@@ -29,6 +32,8 @@ public sealed class SignalRConversationHubTests : IDisposable
             builder.UseSetting("Observability:OtlpEndpoint", string.Empty);
             builder.UseSetting("Sandbox:DefaultImage", "bash:5");
             builder.UseSetting("Sandbox:InstanceOwner", $"test-{Guid.NewGuid():N}");
+            builder.ConfigureServices(services =>
+                services.Configure<HubOptions>(o => o.EnableDetailedErrors = true));
         });
     }
 
@@ -102,4 +107,35 @@ public sealed class SignalRConversationHubTests : IDisposable
         received.ShouldBe(ids);
         await conn.StopAsync();
     }
+    [Fact]
+    public async Task Pause_Control_Appends_Event_Without_Hub_Error()
+    {
+        await using var conn = await ConnectAsync();
+        await conn.StartAsync();
+        var convId = Guid.NewGuid();
+        using (var seed = _factory.Services.CreateScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Conversations.Add(new ConversationRecord
+            {
+                Id = convId,
+                Title = "pause test",
+                ExecutionStatus = "RUNNING",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+        await conn.InvokeAsync("Pause", convId);
+
+        using var scope = _factory.Services.CreateScope();
+        var events = scope.ServiceProvider
+            .GetRequiredService<Sandcastle.Application.Events.IEventService>();
+        var page = await events.SearchAsync(convId,
+            new Sandcastle.Application.Events.EventQuery(KindEq: "PauseEvent"),
+            CancellationToken.None);
+        page.Items.Count.ShouldBe(1);
+        await conn.StopAsync();
+    }
+
 }

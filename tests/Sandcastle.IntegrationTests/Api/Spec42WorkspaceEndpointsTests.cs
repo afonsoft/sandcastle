@@ -346,4 +346,23 @@ public sealed class Spec42WorkspaceEndpointsTests : IDisposable
         }
         catch { return false; }
     }
+    [Fact]
+    public async Task Workspace_Items_List_Returns_Parsed_Body_Contract()
+    {
+        var created = await _http.PostAsJsonAsync("/api/v1/workspace/items", new
+        {
+            kind = "prompt",
+            name = "visual prompt",
+            body = new { text = "insert me" },
+        });
+        created.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var items = await _http.GetFromJsonAsync<JsonElement>(
+            "/api/v1/workspace/items?kind=prompt");
+        var item = items.EnumerateArray()
+            .First(i => i.GetProperty("name").GetString() == "visual prompt");
+        item.GetProperty("body").GetProperty("text").GetString()
+            .ShouldBe("insert me");
+    }
+
 }

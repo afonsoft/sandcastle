@@ -61,6 +61,7 @@ public sealed class Spec170MentionEndpointsTests : IDisposable
             {
                 Id = convId,
                 Title = "release fix audit",
+                SelectedRepository = "afonsoft/conversation-release-fix",
                 ExecutionStatus = "Running",
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow,
@@ -134,5 +135,6 @@ public sealed class Spec170MentionEndpointsTests : IDisposable
         var ids = repositories.GetProperty("items").EnumerateArray()
             .Select(i => i.GetProperty("id").GetString()).ToList();
         ids.ShouldContain("afonsoft/release-fix-repo");
+        ids.ShouldContain("afonsoft/conversation-release-fix");
     }
 }

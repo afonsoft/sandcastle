@@ -137,6 +137,15 @@ public sealed class SandboxAgentExecutor(
             return;
         }
 
+        var mkdir = await ExecAsync(sandbox,
+            $"mkdir -p -- \"$(dirname -- '{path}')\"",
+            TimeSpan.FromSeconds(30), ct);
+        if (mkdir.ExitCode != 0)
+        {
+            throw new IOException(
+                $"sandbox upload mkdir failed ({path}): {mkdir.StdErr}");
+        }
+
         var tmp = RelativeWorkspace(path) + ".upload.b64";
         await transport.PutFileAsync(
             tmp, Convert.ToBase64String(content), ct);

@@ -121,6 +121,18 @@ public static class MentionEndpoints
                 names.Add(row.Repository);
             }
 
+            var conversations = await db.Conversations.AsNoTracking()
+                .Where(c => c.SelectedRepository != null)
+                .OrderByDescending(c => c.CreatedAtTicks)
+                .Take(200).ToListAsync(ct);
+            foreach (var conversation in conversations)
+            {
+                if (!string.IsNullOrWhiteSpace(conversation.SelectedRepository))
+                {
+                    names.Add(conversation.SelectedRepository);
+                }
+            }
+
             var projects = await db.Projects.AsNoTracking()
                 .Where(p => p.Status != "archived")
                 .Take(200).ToListAsync(ct);
