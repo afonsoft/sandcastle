@@ -156,7 +156,8 @@ pre, code { font-family: var(--sc-mono); font-size: 12.5px; }
 .side-nav a:hover, .side-nav a.active { background: var(--sc-bg-hover); color: var(--sc-fg); text-decoration: none; }
 .side-nav .spacer { flex: 1; }
 .content { flex: 1; min-width: 0; overflow: auto; }
-.content:has(> .conv-page) { overflow: hidden; }
+.content:has(> .conv-page) { display: flex; flex-direction: column; overflow: hidden; }
+.content:has(> .conv-page) > .conv-page { flex: 1; min-height: 0; height: auto; }
 
 /* ---------- home ---------- */
 .home-wrap { max-width: 860px; margin: 0 auto; padding: 40px 24px; }
@@ -527,7 +528,7 @@ details.ev-details summary { cursor: pointer; color: var(--sc-fg-dim); font-size
 .composer .mention-item .mention-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer .mention-item .mention-type { text-transform: uppercase; font-size: 9px; color: var(--sc-fg-dim); }
 .composer .mention-item .mention-snippet { grid-column: 2 / 4; color: var(--sc-fg-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.composer .mention-popup { max-height: 320px; }
+.composer .mention-popup { max-height: 320px; width: min(420px, calc(100vw - 24px)); right: auto; }
 .mention-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
 a.chip.mention { text-decoration: none; }
 
