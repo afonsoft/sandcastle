@@ -93,6 +93,25 @@ public sealed class Spec34DeltasArtifactsTests
         (await firstB).Text.ShouldBe("b-text");
     }
 
+
+    [Fact]
+    public async Task Bus_Fans_Out_To_Every_Subscriber_In_Conversation()
+    {
+        var bus = new AgentActivityBus();
+        var conv = Guid.NewGuid();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var first = bus.SubscribeAsync(conv, cts.Token)
+            .FirstAsync(cts.Token).AsTask();
+        var second = bus.SubscribeAsync(conv, cts.Token)
+            .FirstAsync(cts.Token).AsTask();
+        await Task.Delay(50, cts.Token);
+
+        bus.Publish(conv, new DeltaFrame("i1", 0, "fanout"));
+
+        (await first).Text.ShouldBe("fanout");
+        (await second).Text.ShouldBe("fanout");
+    }
+
     [Fact]
     public async Task Bus_Drops_When_No_Subscriber()
     {

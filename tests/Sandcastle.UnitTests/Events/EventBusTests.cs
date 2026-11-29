@@ -45,4 +45,35 @@ public class EventBusTests
         globalSeen.ShouldBe([conv, conv]);
         globalSeen.ShouldNotContain(other);
     }
+
+    [Fact]
+    public async Task Publish_Fans_Out_To_Every_Conversation_Subscriber()
+    {
+        var bus = new InMemoryEventBus();
+        var conv = Guid.NewGuid();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var first = new List<string>();
+        var second = new List<string>();
+
+        async Task ReadInto(List<string> target)
+        {
+            await foreach (var e in bus.SubscribeAsync(conv, cts.Token))
+            {
+                target.Add(e.Id);
+                if (target.Count == 2) break;
+            }
+        }
+
+        var readers = Task.WhenAll(ReadInto(first), ReadInto(second));
+        await Task.Delay(100, cts.Token);
+        var pause = new PauseEvent();
+        var interrupt = new InterruptEvent();
+        await bus.PublishAsync(conv, pause, cts.Token);
+        await bus.PublishAsync(conv, interrupt, cts.Token);
+        await readers;
+
+        first.ShouldBe([pause.Id, interrupt.Id]);
+        second.ShouldBe([pause.Id, interrupt.Id]);
+    }
+
 }

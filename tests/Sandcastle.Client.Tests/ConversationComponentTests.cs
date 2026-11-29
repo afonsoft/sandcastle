@@ -125,6 +125,41 @@ public class ConversationComponentTests : BunitContext
 
 
     [Fact]
+    public void State_Retains_A_Bounded_Event_Window()
+    {
+        var state = NewState();
+        for (var i = 0; i < 1001; i++)
+        {
+            state.Apply(Ev($$$"""
+                {"id":"m{{{i}}}","kind":"MessageEvent","source":"user",
+                 "timestamp":"2026-01-01T00:00:00Z",
+                 "llm_message":{"role":"user","content":"message {{{i}}}"}}
+                """));
+        }
+
+        state.Events.Count.ShouldBe(1000);
+        state.Events[0].Id.ShouldBe("m1");
+    }
+
+    [Fact]
+    public void State_Retains_A_Bounded_Screenshot_Filmstrip()
+    {
+        var state = NewState();
+        for (var i = 0; i < 21; i++)
+        {
+            state.Apply(Ev($$$"""
+                {"id":"shot-event-{{{i}}}","kind":"ObservationEvent","source":"agent",
+                 "timestamp":"2026-01-01T00:00:00Z",
+                 "observation":{"screenshot_base64":"shot-{{{i}}}"}}
+                """));
+        }
+
+        state.Screenshots.Count.ShouldBe(20);
+        state.Screenshots[0].ShouldBe("shot-1");
+        state.Screenshots[^1].ShouldBe("shot-20");
+    }
+
+    [Fact]
     public void Scalar_Execution_Status_Update_Sets_Execution()
     {
         var state = NewState();

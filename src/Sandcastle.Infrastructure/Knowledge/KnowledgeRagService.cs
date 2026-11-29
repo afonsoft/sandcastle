@@ -25,13 +25,27 @@ public sealed partial class KnowledgeRagService(AppDbContext db, IEmbeddingProvi
     {
         var uid = U(userId); var orgs = await OrgsAsync(userId, ct);
         var rows = await db.KnowledgeCollections.AsNoTracking().Where(c => c.OwnerUserId == uid || (c.OrgId != null && orgs.Contains(c.OrgId.Value))).ToListAsync(ct);
-        var result = new List<KnowledgeCollectionInfo>();
-        foreach (var c in rows.OrderByDescending(c => c.UpdatedAt))
-        {
-            var docs = await db.KnowledgeDocuments.AsNoTracking().Where(d => d.CollectionId == c.Id).Select(d => new { d.Id, d.ChunkCount }).ToListAsync(ct);
-            result.Add(new KnowledgeCollectionInfo(c.Id, c.OrgId, c.OwnerUserId, c.Name, c.RepoPath, c.Description, docs.Count, docs.Sum(d => d.ChunkCount), c.CreatedAt, c.UpdatedAt));
-        }
-        return result;
+        var collectionIds = rows.Select(c => c.Id).ToList();
+        var stats = await db.KnowledgeDocuments.AsNoTracking()
+            .Where(d => collectionIds.Contains(d.CollectionId))
+            .GroupBy(d => d.CollectionId)
+            .Select(g => new
+            {
+                CollectionId = g.Key,
+                DocumentCount = g.Count(),
+                ChunkCount = g.Sum(d => d.ChunkCount),
+            })
+            .ToListAsync(ct);
+        var statsByCollection = stats.ToDictionary(s => s.CollectionId);
+        return rows.OrderByDescending(c => c.UpdatedAt)
+            .Select(c =>
+            {
+                statsByCollection.TryGetValue(c.Id, out var stat);
+                return new KnowledgeCollectionInfo(c.Id, c.OrgId, c.OwnerUserId,
+                    c.Name, c.RepoPath, c.Description, stat?.DocumentCount ?? 0,
+                    stat?.ChunkCount ?? 0, c.CreatedAt, c.UpdatedAt);
+            })
+            .ToList();
     }
 
     public async Task<KnowledgeCollectionInfo> CreateCollectionAsync(KnowledgeCollectionUpsert request, Guid userId, CancellationToken ct)
@@ -103,6 +117,7 @@ public sealed partial class KnowledgeRagService(AppDbContext db, IEmbeddingProvi
         var docs = await db.KnowledgeDocuments.AsNoTracking().Where(d => collectionIds.Contains(d.CollectionId)).ToListAsync(ct);
         var docIds = docs.Select(d => d.Id).ToHashSet();
         var chunks = await db.KnowledgeChunks.AsNoTracking().Where(c => docIds.Contains(c.DocumentId)).ToListAsync(ct);
+        var docsById = docs.ToDictionary(d => d.Id);
         float[]? queryVector = null;
         if (embeddings is { IsConfigured: true })
         {
@@ -111,7 +126,7 @@ public sealed partial class KnowledgeRagService(AppDbContext db, IEmbeddingProvi
         var terms = request.Query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var citations = chunks.Select(chunk =>
         {
-            var doc = docs.First(d => d.Id == chunk.DocumentId);
+            var doc = docsById[chunk.DocumentId];
             var lexical = terms.Sum(t => chunk.Text.Contains(t, StringComparison.OrdinalIgnoreCase) ? 1.0 : 0.0) / Math.Max(1, terms.Length);
             var vector = queryVector is not null && chunk.EmbeddingJson is not null ? Cosine(queryVector, JsonSerializer.Deserialize<float[]>(chunk.EmbeddingJson) ?? []) : 0.0;
             var score = vector > 0 ? (vector * .7) + (lexical * .3) : lexical;
