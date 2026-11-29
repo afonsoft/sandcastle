@@ -200,4 +200,25 @@ public class Spec45ComposerTests : BunitContext
         (cut.Find("textarea").GetAttribute("value") ?? "").ShouldBe("");
     }
 
+    [Fact]
+    public async Task Draft_Key_Change_Clears_Text_From_Previous_Conversation()
+    {
+        RegisterDeps(Api(_ => Json("[]")));
+        var cut = Render<ChatComposer>(p => p
+            .Add(x => x.ConversationId, "conv-1")
+            .Add(x => x.DraftKey, "conv-1")
+            .Add(x => x.OnSend, _ => { }));
+        cut.Find("textarea").Input("draft from old conversation");
+        typeof(ChatComposer).GetProperty(nameof(ChatComposer.ConversationId))!
+            .SetValue(cut.Instance, "conv-2");
+        typeof(ChatComposer).GetProperty(nameof(ChatComposer.DraftKey))!
+            .SetValue(cut.Instance, "conv-2");
+        var lifecycle = (Task)typeof(ChatComposer).GetMethod("OnAfterRenderAsync",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(cut.Instance, [false])!;
+        await lifecycle;
+        typeof(ChatComposer).GetField("_text",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(cut.Instance).ShouldBe("");
+    }
 }

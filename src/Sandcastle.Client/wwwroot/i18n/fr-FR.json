@@ -1328,5 +1328,6 @@
   "workspace.title": "Espace de travail",
   "workspace.tools_desc": "Description",
   "workspace.tools_server": "Serveur",
-  "workspace.tools_tool": "Outil"
+  "workspace.tools_tool": "Outil",
+  "conv.workspace": "Workspace"
 }

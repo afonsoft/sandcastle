@@ -123,6 +123,19 @@ public class ConversationComponentTests : BunitContext
         state.PendingAction!.ActionId.ShouldBe("act-9");
     }
 
+
+    [Fact]
+    public void Scalar_Execution_Status_Update_Sets_Execution()
+    {
+        var state = NewState();
+        state.Apply(Ev("""
+            {"id":"s-scalar","kind":"ConversationStateUpdateEvent","source":"agent",
+             "timestamp":"2026-01-01T00:00:00Z",
+             "key":"execution_status","value":"idle"}
+            """));
+        state.ExecutionStatus.ShouldBe("IDLE");
+    }
+
     [Fact]
     public void PlannerPane_Shows_Task_Tracker_Items()
     {
@@ -220,6 +233,25 @@ public class ConversationComponentTests : BunitContext
              "value":{"execution_status":"FINISHED"}}
             """));
         state.CurrentActivity.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Reset_Conversation_State_Clears_Events_And_Run_Indicators()
+    {
+        var state = NewState();
+        state.Apply(Ev("""
+            {"id":"reset-a","kind":"ActionEvent","source":"agent",
+             "timestamp":"2026-01-01T00:00:00Z",
+             "tool":{"name":"bash","arguments":{"command":"pwd"}}}
+            """));
+        state.Events.Count.ShouldBe(1);
+        typeof(ConversationStateService).GetMethod("ResetConversationState",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(state, null);
+        state.Events.ShouldBeEmpty();
+        state.CurrentActivity.ShouldBeNull();
+        state.ExecutionStatus.ShouldBe("IDLE");
+        state.PromptTokens.ShouldBe(0);
     }
 
 }

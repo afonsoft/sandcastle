@@ -33,10 +33,10 @@
         @foreach (var (repo, i) in SelectedRepos().Select(
             (r, i) => (r, i)))
         {
-            <button class="repo repo-btn" title="@repo — diff"
-                    @onclick='() => _tab = "diff"'>
-                <Icon Name="git-branch" Size="13" />
-                @(i == 0 && SelectedRepos().Count > 1 ? "★ " : "")@repo
+            <button class="icon-btn repo repo-btn" title="@repo — diff"
+                    aria-label="@repo — diff"
+                    @onclick='() => OpenWorkspaceTab("diff")'>
+                <Icon Name="git-branch" Size="15" />
             </button>
         }
         <ModelSelector Current="@State.Conversation?.LlmModel"
@@ -46,7 +46,7 @@
         <span class="spacer"></span>
         @if (_surfaces.Any(s => s.Name == "terminal" && s.Url is not null))
         {
-            <button class="icon-btn" title="@L["conv.terminal_title"]"
+            <button class="icon-btn topbar-secondary" title="@L["conv.terminal_title"]"
                     aria-label="@L["conv.open_terminal"]"
                     @onclick='() => OpenSurfaceAsync("terminal")'>
                 <Icon Name="terminal" Size="15" />
@@ -54,13 +54,13 @@
         }
         @if (_surfaces.Any(s => s.Name == "vscode" && s.Url is not null))
         {
-            <button class="icon-btn" title="@L["conv.editor_title"]"
+            <button class="icon-btn topbar-secondary" title="@L["conv.editor_title"]"
                     aria-label="@L["conv.open_editor"]"
                     @onclick='() => OpenSurfaceAsync("vscode")'>
                 <Icon Name="code" Size="15" />
             </button>
         }
-        <button class="icon-btn" title="@L["conv.share"]"
+        <button class="icon-btn topbar-secondary" title="@L["conv.share"]"
                 aria-label="@L["conv.share"]" @onclick="OnShareAsync">
             <Icon Name="external" Size="15" />
         </button>
@@ -86,14 +86,14 @@
                 </button>
             </div>
         }
-        <button class="icon-btn" title="@L["conv.download"]"
+        <button class="icon-btn topbar-secondary" title="@L["conv.download"]"
                 aria-label="@L["conv.download"]" @onclick="OnDownloadAsync">
             <Icon Name="download" Size="15" />
         </button>
-        <span class="tokens">@(State.PromptTokens + State.CompletionTokens) tok ·
-            $@State.CostUsd.ToString("F4")</span>
-        <span class="badge @BadgeClass(State.ExecutionStatus)"
-              role="status" aria-live="polite">
+        <button class="icon-btn status-icon @BadgeClass(State.ExecutionStatus)"
+                title="@StatusTitle()"
+                aria-label="@State.ExecutionStatus"
+                @onclick='() => OpenWorkspaceTab("progress")'>
             @if (IsRunActive(State.ExecutionStatus))
             {
                 <span class="run-spin" aria-hidden="true"></span>
@@ -102,38 +102,43 @@
             {
                 <span class="dot"></span>
             }
-            @State.ExecutionStatus
-        </span>
-        @if (State.CurrentActivity is { } activity)
-        {
-            <span class="badge running activity-badge" title="@activity">
-                <span class="run-spin" aria-hidden="true"></span>@activity
-            </span>
-        }
-        <span class="badge @(State.Connected ? "running" : "stopped")"
-              title="@L["conv.hub_connection"]">
-            <span class="dot"></span>stream · @(State.Connected ? L["conv.live"] : L["conv.offline"])
-        </span>
-        <span class="badge events-badge" title="events">
-            @State.Events.Count events
-        </span>
+        </button>
+        <button class="icon-btn workspace-toggle @(_workspaceOpen ? "active" : "")"
+                title="@L["conv.workspace"]" aria-label="@L["conv.workspace"]"
+                aria-expanded="@_workspaceOpen"
+                @onclick="() => _workspaceOpen = !_workspaceOpen">
+            <Icon Name="sliders" Size="15" />
+        </button>
     </div>
 
-    <div class="panes" id="conv-panes">
+    <div class="panes @(_workspaceOpen ? "workspace-open" : "")" id="conv-panes">
         <div class="pane-left">
             <ChatPane State="State" />
             <PlannerPane State="State" />
         </div>
-        <div class="pane-divider"></div>
-        <div class="pane-right">
-            <div class="tab-bar" role="tablist">
-                @foreach (var (tab, label) in _tabs)
-                {
-                    <button role="tab" aria-selected="@(_tab == tab)"
-                            class="@(_tab == tab ? "active" : "")"
-                            @onclick="() => _tab = tab">@L[label]</button>
-                }
-            </div>
+        @if (_workspaceOpen)
+        {
+            <div class="workspace-scrim" @onclick="() => _workspaceOpen = false"></div>
+            <div class="pane-divider"></div>
+            <div class="pane-right">
+                <div class="tab-bar" role="tablist">
+                    <div class="tab-strip">
+                        @foreach (var (tab, label) in _tabs)
+                        {
+                            <button role="tab" aria-selected="@(_tab == tab)"
+                                    class="@(_tab == tab ? "active" : "")"
+                                    title="@L[label]" aria-label="@L[label]"
+                                    @onclick="() => _tab = tab">
+                                <Icon Name="@TabIcon(tab)" Size="15" />
+                            </button>
+                        }
+                    </div>
+                    <button class="icon-btn workspace-close" title="@L["common.close"]"
+                            aria-label="@L["common.close"]"
+                            @onclick="() => _workspaceOpen = false">
+                        <Icon Name="x" Size="15" />
+                    </button>
+                </div>
             <div class="tab-body" role="tabpanel">
                 @if (_tab == "progress")
                 {
@@ -192,6 +197,7 @@
                 }
             </div>
         </div>
+        }
     </div>
 </div>
 
@@ -199,6 +205,8 @@
     [Parameter] public string Id { get; set; } = "";
 
     private string _tab = "terminal";
+    private string? _openedId;
+    private bool _workspaceOpen;
     private bool _overflowMenu;
     private IReadOnlyList<SandcastleApiClient.SurfaceItem> _surfaces = [];
 
@@ -210,9 +218,47 @@
         ("jobs", "conv.tab_jobs"), ("mcps", "conv.tab_mcps"), ("info", "conv.tab_info"), ("insights", "conv.tab_insights"),
     ];
 
-    protected override async Task OnInitializedAsync()
+    private string StatusTitle() => State.CurrentActivity is null
+        ? State.ExecutionStatus
+        : $"{State.ExecutionStatus} · {State.CurrentActivity}";
+
+    private void OpenWorkspaceTab(string tab)
     {
+        _tab = tab;
+        _workspaceOpen = true;
+    }
+
+    private static string TabIcon(string tab) => tab switch
+    {
+        "ide" => "code",
+        "progress" => "clock",
+        "terminal" => "terminal",
+        "browser" => "globe",
+        "desktop" => "monitor",
+        "files" => "folder",
+        "diff" => "git-pull-request",
+        "commits" => "archive",
+        "branches" => "git-branch",
+        "plan" => "target",
+        "usage" => "cpu",
+        "jobs" => "box",
+        "mcps" => "package",
+        "info" => "info",
+        "insights" => "sparkles",
+        _ => "dot",
+    };
+
+    protected override void OnInitialized() =>
         State.Changed += OnChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_openedId == Id)
+        {
+            return;
+        }
+
+        _openedId = Id;
         await State.OpenAsync(Id);
         _ = RefreshSurfacesAsync();
     }
@@ -409,9 +455,13 @@
             or "SETTING_UP_WORKSPACE" or "SETTING_UP_SKILLS"
             or "SETTING_UP_GIT";
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
+        // The state service is scoped to the WASM application, not to this
+        // page. Do not cancel/dispose its streams here: Blazor can dispose
+        // the previous page after the next conversation page has already
+        // started, which otherwise cancels the new stream.
         State.Changed -= OnChanged;
-        await State.DisposeAsync();
+        return ValueTask.CompletedTask;
     }
 }

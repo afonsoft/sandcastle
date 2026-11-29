@@ -1328,5 +1328,6 @@
   "workspace.title": "ワークスペース",
   "workspace.tools_desc": "説明",
   "workspace.tools_server": "サーバー",
-  "workspace.tools_tool": "ツール"
+  "workspace.tools_tool": "ツール",
+  "conv.workspace": "ワークスペース"
 }
