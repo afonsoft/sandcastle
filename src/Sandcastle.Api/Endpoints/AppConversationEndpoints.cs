@@ -91,6 +91,15 @@ public static class AppConversationEndpoints
         group.MapPost("/{id:guid}/resume",
             ResumeConversationAsync);
 
+        // Proxy-fallback de controles interativos: quando o hub/websocket
+        // está bloqueado, a UI usa POSTs curtos equivalentes aos hub methods.
+        group.MapPost("/{id:guid}/pause",
+            PauseConversationAsync);
+        group.MapPost("/{id:guid}/interrupt",
+            InterruptConversationAsync);
+        group.MapPost("/{id:guid}/confirm",
+            ConfirmConversationAsync);
+
         // SPEC-135 RF-001: fork — clona eventos até o corte numa
         // conversa-filha (start-task próprio, parent_conversation_id).
         group.MapPost("/{id:guid}/fork", ForkAsync);
@@ -424,6 +433,65 @@ public static class AppConversationEndpoints
         }
 
         await runnerHost.ResumeAsync(id, ct);
+        return Results.Accepted();
+    }
+
+    private static async Task<IResult> PauseConversationAsync(
+        Guid id,
+        IAppConversationService svc,
+        Application.Agent.IAgentRunnerHost runnerHost,
+        HttpContext http,
+        CancellationToken ct)
+    {
+        if (await svc.GetAsync(id, ct) is null)
+        {
+            return SandcastleProblemFactory.Create(
+                http, 404, $"Conversation {id} not found");
+        }
+
+        await runnerHost.PauseAsync(id, ct);
+        return Results.Accepted();
+    }
+
+    private static async Task<IResult> InterruptConversationAsync(
+        Guid id,
+        IAppConversationService svc,
+        Application.Agent.IAgentRunnerHost runnerHost,
+        HttpContext http,
+        CancellationToken ct)
+    {
+        if (await svc.GetAsync(id, ct) is null)
+        {
+            return SandcastleProblemFactory.Create(
+                http, 404, $"Conversation {id} not found");
+        }
+
+        await runnerHost.InterruptAsync(id, ct);
+        return Results.Accepted();
+    }
+
+    private static async Task<IResult> ConfirmConversationAsync(
+        Guid id,
+        ConfirmConversationRequest body,
+        IAppConversationService svc,
+        Application.Agent.IAgentRunnerHost runnerHost,
+        HttpContext http,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(body.ActionId))
+        {
+            return SandcastleProblemFactory.Create(
+                http, 400, "action_id is required");
+        }
+
+        if (await svc.GetAsync(id, ct) is null)
+        {
+            return SandcastleProblemFactory.Create(
+                http, 404, $"Conversation {id} not found");
+        }
+
+        await runnerHost.ConfirmActionAsync(
+            id, body.ActionId, body.Approved, body.Reason, ct);
         return Results.Accepted();
     }
 
@@ -1277,4 +1345,8 @@ public static class AppConversationEndpoints
         public HttpContext Http { get; init; } = null!;
         public CancellationToken Ct { get; init; }
     }
+    /// <summary>POST fallback body for confirmation decisions.</summary>
+    public sealed record ConfirmConversationRequest(
+        string ActionId, bool Approved, string? Reason);
+
 }

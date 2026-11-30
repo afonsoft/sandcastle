@@ -20,6 +20,8 @@ public sealed class ConversationStateService : IAsyncDisposable
     private const int MaxRetainedEvents = 1000;
     private const int MaxRetainedScreenshots = 20;
     private CancellationTokenSource? _cts;
+    private string? _lastStreamEventId;
+    private DateTimeOffset _lastStreamEventTimestamp = DateTimeOffset.MinValue;
 
     public ConversationStateService(
         SandcastleApiClient api, ConversationHubClient hub,
@@ -65,6 +67,8 @@ public sealed class ConversationStateService : IAsyncDisposable
     public long CompletionTokens { get; private set; }
     public double CostUsd { get; private set; }
     public bool Connected { get; private set; }
+    /// <summary>True while the durable-event polling fallback replaces a blocked stream.</summary>
+    public bool PollingFallbackActive { get; private set; }
     /// <summary>Current run activity derived from the newest actionable events.</summary>
     public string? CurrentActivity { get; private set; }
     public bool LoadingBacklog { get; private set; } = true;
@@ -170,6 +174,9 @@ public sealed class ConversationStateService : IAsyncDisposable
         LoadingBacklog = true;
         Stalled = false;
         LastEventAt = DateTimeOffset.UtcNow;
+        _lastStreamEventId = null;
+        _lastStreamEventTimestamp = DateTimeOffset.MinValue;
+        PollingFallbackActive = false;
     }
 
     private async Task StallWatchdogAsync(CancellationToken ct)
@@ -203,30 +210,62 @@ public sealed class ConversationStateService : IAsyncDisposable
         string conversationId, string? lastId, CancellationToken ct)
     {
         var retryDelay = TimeSpan.FromSeconds(1);
+        var emptyOrBrokenAttaches = 0;
         while (!ct.IsCancellationRequested)
         {
+            if (emptyOrBrokenAttaches >= 3)
+            {
+                await PollEventStreamFallbackAsync(conversationId, ct);
+                emptyOrBrokenAttaches = 0;
+                continue;
+            }
+
+            var sawEvent = false;
+            using var attachCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if (ExecutionStatus == "RUNNING")
+            {
+                // OpenWebUiCode usa um watchdog curto de primeiro evento para
+                // detectar proxy bufferizando SSE; aqui o attach SignalR recebe
+                // o mesmo corte antes de assumir polling HTTP curto.
+                attachCts.CancelAfter(TimeSpan.FromSeconds(15));
+            }
+
             try
             {
-                await EnsureHubConnectedAsync(ct);
+                lastId = _lastStreamEventId ?? lastId;
+                await EnsureHubConnectedAsync(attachCts.Token);
                 await foreach (var e in _hub.JoinAsync(
-                    Guid.Parse(conversationId), lastId, ct))
+                    Guid.Parse(conversationId), lastId, attachCts.Token))
                 {
+                    sawEvent = true;
+                    emptyOrBrokenAttaches = 0;
+                    retryDelay = TimeSpan.FromSeconds(1);
+                    attachCts.CancelAfter(TimeSpan.FromSeconds(45));
                     Apply(e);
                     lastId = e.Id;
-                    retryDelay = TimeSpan.FromSeconds(1);
                     Changed?.Invoke();
                 }
 
-                // Stream closed without fault: reattach from the last durable event,
-                // matching the resume behavior of OpenWebUiCode run streams.
+                if (!sawEvent)
+                {
+                    emptyOrBrokenAttaches++;
+                }
+
                 await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 return;
             }
+            catch (OperationCanceledException)
+            {
+                // Watchdog do attach: stream aparentemente aberto, mas nenhum
+                // evento passou pelo proxy. Conta como attach vazio/quebrado.
+                emptyOrBrokenAttaches++;
+            }
             catch (Exception ex)
             {
+                emptyOrBrokenAttaches++;
                 ErrorMessage = $"stream error: {ex.Message}";
                 Connected = false;
                 Changed?.Invoke();
@@ -234,6 +273,72 @@ public sealed class ConversationStateService : IAsyncDisposable
                 retryDelay = TimeSpan.FromSeconds(
                     Math.Min(10, retryDelay.TotalSeconds * 2));
             }
+        }
+    }
+
+    private async Task PollEventStreamFallbackAsync(
+        string conversationId, CancellationToken ct)
+    {
+        PollingFallbackActive = true;
+        Connected = true;
+        ErrorMessage = null;
+        Changed?.Invoke();
+        var failures = 0;
+        var startedAt = DateTimeOffset.UtcNow;
+        try
+        {
+            while (!ct.IsCancellationRequested
+                && DateTimeOffset.UtcNow - startedAt < TimeSpan.FromMinutes(1))
+            {
+                try
+                {
+                    await PollEventsOnceAsync(conversationId, ct);
+                    failures = 0;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception)
+                {
+                    failures++;
+                    if (failures >= 5)
+                    {
+                        return;
+                    }
+                }
+
+                var delay = ExecutionStatus == "RUNNING" ? 1500 : 5000;
+                await Task.Delay(delay, ct);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // cancelamento esperado ao trocar de conversa
+        }
+        finally
+        {
+            PollingFallbackActive = false;
+            Changed?.Invoke();
+        }
+    }
+
+    private async Task PollEventsOnceAsync(string conversationId, CancellationToken ct)
+    {
+        var events = await _api.GetEventsSinceAsync(
+            conversationId, _lastStreamEventTimestamp, limit: 100, ct);
+        var applied = false;
+        foreach (var e in events)
+        {
+            var isNew = !_eventIds.Contains(e.Id);
+            Apply(e);
+            applied |= isNew;
+        }
+
+        Connected = true;
+        if (applied)
+        {
+            Changed?.Invoke();
         }
     }
 
@@ -298,26 +403,48 @@ public sealed class ConversationStateService : IAsyncDisposable
         CancellationToken ct = default) =>
         PendingAction is null
             ? Task.CompletedTask
-            : _hub.ConfirmActionAsync(Guid.Parse(Conversation!.Id),
-                PendingAction.ActionId, approved, reason, ct);
+            : RunControlAsync(
+                c => _hub.ConfirmActionAsync(Guid.Parse(Conversation!.Id),
+                    PendingAction.ActionId, approved, reason, c),
+                c => _api.ConfirmConversationAsync(Conversation!.Id,
+                    PendingAction.ActionId, approved, reason, c), ct);
 
     public Task InterruptAsync(CancellationToken ct = default) =>
-        RunControlAsync(c => _hub.InterruptAsync(Guid.Parse(Conversation!.Id), c), ct);
+        RunControlAsync(
+            c => _hub.InterruptAsync(Guid.Parse(Conversation!.Id), c),
+            c => _api.InterruptConversationAsync(Conversation!.Id, c), ct);
 
     /// <summary>SPEC-41 RF-005: pausa (resumível) o run corrente.</summary>
     public Task PauseAsync(CancellationToken ct = default) =>
-        RunControlAsync(c => _hub.PauseAsync(Guid.Parse(Conversation!.Id), c), ct);
+        RunControlAsync(
+            c => _hub.PauseAsync(Guid.Parse(Conversation!.Id), c),
+            c => _api.PauseConversationAsync(Conversation!.Id, c), ct);
 
     /// <summary>SPEC-41 RF-005: retoma run pausado.</summary>
     public Task ResumeAsync(CancellationToken ct = default) =>
-        RunControlAsync(c => _hub.ResumeAsync(Guid.Parse(Conversation!.Id), c), ct);
+        RunControlAsync(
+            c => _hub.ResumeAsync(Guid.Parse(Conversation!.Id), c),
+            c => _api.ResumeConversationAsync(Conversation!.Id, c), ct);
 
     private async Task RunControlAsync(
-        Func<CancellationToken, Task> action, CancellationToken ct)
+        Func<CancellationToken, Task> action,
+        Func<CancellationToken, Task> postFallback,
+        CancellationToken ct)
     {
         try
         {
-            await action(ct);
+            if (_hub.State == Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connected)
+            {
+                await action(ct);
+            }
+            else
+            {
+                await postFallback(ct);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            await postFallback(ct);
         }
         catch (Exception ex)
         {
@@ -350,6 +477,8 @@ public sealed class ConversationStateService : IAsyncDisposable
 
         _events.Add(e);
         TrimRetainedEvents();
+        _lastStreamEventId = e.Id;
+        _lastStreamEventTimestamp = e.Timestamp;
         switch (e.Kind)
         {
             case "ConversationStateUpdateEvent":

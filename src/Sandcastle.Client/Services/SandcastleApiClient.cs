@@ -567,6 +567,58 @@ public sealed class SandcastleApiClient(HttpClient http)
         return items;
     }
 
+    /// <summary>GET /conversation/{id}/events/search filtrado por timestamp — base do polling fallback.</summary>
+    public async Task<IReadOnlyList<ClientEvent>> GetEventsSinceAsync(
+        string conversationId, DateTimeOffset timestamp, int limit = 100,
+        CancellationToken ct = default)
+    {
+        var url = $"/api/v1/conversation/{conversationId}/events/search?limit={limit}"
+            + $"&timestamp__gte={Uri.EscapeDataString(timestamp.UtcDateTime.ToString("O"))}";
+        var page = await http.GetFromJsonAsync<JsonElement>(url, ct);
+        var items = new List<ClientEvent>();
+        if (page.TryGetProperty(ItemsProp, out var arr))
+        {
+            foreach (var el in arr.EnumerateArray())
+            {
+                items.Add(new ClientEvent { Raw = el.Clone() });
+            }
+        }
+
+        return items;
+    }
+
+    /// <summary>POST fallback of the hub pause control for networks that block websockets/streaming.</summary>
+    public async Task PauseConversationAsync(
+        string conversationId, CancellationToken ct = default) =>
+        (await http.PostAsync(
+            $"/api/v1/app-conversations/{conversationId}/pause", null, ct))
+        .EnsureSuccessStatusCode();
+
+    /// <summary>POST fallback of the hub interrupt control for networks that block websockets/streaming.</summary>
+    public async Task InterruptConversationAsync(
+        string conversationId, CancellationToken ct = default) =>
+        (await http.PostAsync(
+            $"/api/v1/app-conversations/{conversationId}/interrupt", null, ct))
+        .EnsureSuccessStatusCode();
+
+    /// <summary>POST fallback of the hub resume control for networks that block websockets/streaming.</summary>
+    public async Task ResumeConversationAsync(
+        string conversationId, CancellationToken ct = default) =>
+        (await http.PostAsync(
+            $"/api/v1/app-conversations/{conversationId}/resume", null, ct))
+        .EnsureSuccessStatusCode();
+
+    /// <summary>POST fallback of the hub confirmation control for networks that block websockets/streaming.</summary>
+    public async Task ConfirmConversationAsync(
+        string conversationId, string actionId, bool approved, string? reason,
+        CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync(
+            $"/api/v1/app-conversations/{conversationId}/confirm",
+            new { action_id = actionId, approved, reason }, Json, ct);
+        response.EnsureSuccessStatusCode();
+    }
+
     /// <summary>SPEC-76 RF-004: sub-conversas delegadas da conversa.</summary>
     public async Task<IReadOnlyList<DelegationItem>> GetDelegationsAsync(
         string conversationId, CancellationToken ct = default) =>
