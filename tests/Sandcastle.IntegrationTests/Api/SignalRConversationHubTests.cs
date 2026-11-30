@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -136,6 +137,73 @@ public sealed class SignalRConversationHubTests : IDisposable
             CancellationToken.None);
         page.Items.Count.ShouldBe(1);
         await conn.StopAsync();
+    }
+
+    [Fact]
+    public async Task Pause_And_Interrupt_Have_Post_Fallbacks()
+    {
+        using var http = TestAuth.Login(_factory);
+        var convId = Guid.NewGuid();
+        using (var seed = _factory.Services.CreateScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Conversations.Add(new ConversationRecord
+            {
+                Id = convId,
+                Title = "post fallback",
+                ExecutionStatus = "RUNNING",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        (await http.PostAsync(
+            $"/api/v1/app-conversations/{convId}/pause", null))
+            .StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await http.PostAsync(
+            $"/api/v1/app-conversations/{convId}/interrupt", null))
+            .StatusCode.ShouldBe(HttpStatusCode.Accepted);
+
+        using var scope = _factory.Services.CreateScope();
+        var events = scope.ServiceProvider
+            .GetRequiredService<Sandcastle.Application.Events.IEventService>();
+        var page = await events.SearchAsync(convId,
+            new Sandcastle.Application.Events.EventQuery(Limit: 100),
+            CancellationToken.None);
+        page.Items.Any(e => e is PauseEvent).ShouldBeTrue();
+        page.Items.Any(e => e is InterruptEvent).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Confirm_Post_Fallback_Validates_Action_Id_And_Conversation()
+    {
+        using var http = TestAuth.Login(_factory);
+        var missing = Guid.NewGuid();
+        (await http.PostAsJsonAsync(
+                $"/api/v1/app-conversations/{missing}/confirm",
+                new { action_id = "a1", approved = true }))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        var convId = Guid.NewGuid();
+        using (var seed = _factory.Services.CreateScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Conversations.Add(new ConversationRecord
+            {
+                Id = convId,
+                Title = "confirm fallback",
+                ExecutionStatus = "RUNNING",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        (await http.PostAsJsonAsync(
+                $"/api/v1/app-conversations/{convId}/confirm",
+                new { action_id = "", approved = true }))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
 }
