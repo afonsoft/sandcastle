@@ -4,12 +4,12 @@
     "net10.0": {
       "Microsoft.AspNetCore.SignalR.Client": {
         "type": "Direct",
-        "requested": "[10.0.14, )",
-        "resolved": "10.0.14",
-        "contentHash": "AdKnYJ7U+GYJfbL5siSN17lzA3mMC44rAK+UXq3qN7u0GB+0s327GihUN7PS8UvFxyo7MnTME5PtPQV6ZRQDHA==",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "YQatgzHpo7GpaGcRSL3uSLJahf09qVuYN3JZ+GuTWLcDxiqjeObM6Z9WH2qqSdr8qGS1ryEr8GsjA9AzSjtXxQ==",
         "dependencies": {
-          "Microsoft.AspNetCore.Http.Connections.Client": "10.0.14",
-          "Microsoft.AspNetCore.SignalR.Client.Core": "10.0.14"
+          "Microsoft.AspNetCore.Http.Connections.Client": "10.0.16",
+          "Microsoft.AspNetCore.SignalR.Client.Core": "10.0.16"
         }
       },
       "Spectre.Console": {
@@ -38,107 +38,107 @@
       },
       "Microsoft.AspNetCore.Connections.Abstractions": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "qNwcP2ZssaZpEN3ufsgYKu9Hg0BlWePd9OGpVH0NUJHUlzeHiEXywH49NkxDnxCkZ7oKUExeYs355HHMG7YgSA==",
+        "resolved": "10.0.16",
+        "contentHash": "8cMBrP6U/YMPgdVjFSZGgTGwwLtdbGU99ccLV/RBgcTCmC8LDShsrFzu18X7TMxUG2a8jjAQ7ouTAq456iPsZg==",
         "dependencies": {
-          "Microsoft.Extensions.Features": "10.0.14"
+          "Microsoft.Extensions.Features": "10.0.16"
         }
       },
       "Microsoft.AspNetCore.Http.Connections.Client": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "z5HhaD3m3nHcXY/nQi2j72a3KmM6lIvT0c9hdIm9nzvI1Zrv1GVpi+K6fySMFBouDw+2Ud8RRaqs+QCKYhvodA==",
+        "resolved": "10.0.16",
+        "contentHash": "CQNerrpjshQsGsa+rbmyHx9+X2DdSz5IiMEpm+tkhlY34rjFx8wklo/ebge4R2QxBjPHfjU1kyXUhGtK9xAvug==",
         "dependencies": {
-          "Microsoft.AspNetCore.Http.Connections.Common": "10.0.14",
-          "Microsoft.Extensions.Logging.Abstractions": "10.0.14",
-          "Microsoft.Extensions.Options": "10.0.14"
+          "Microsoft.AspNetCore.Http.Connections.Common": "10.0.16",
+          "Microsoft.Extensions.Logging.Abstractions": "10.0.16",
+          "Microsoft.Extensions.Options": "10.0.16"
         }
       },
       "Microsoft.AspNetCore.Http.Connections.Common": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "y7H5ZNVzJEEfM9vwN6/CGbjllym6ZWztYADt7V8j6RmuW1kU/RlEDMFLyfYSzZWIzRVT1asvHxlm4o98AaIEtA==",
+        "resolved": "10.0.16",
+        "contentHash": "6L2rwRt7a5EnSS6oI5TcB8bdNY6jcMcDMDM24s2HGRjSBLa92IaP6TY+JAME6IfobCQgQnaJIo3TkdYhI1InGw==",
         "dependencies": {
-          "Microsoft.AspNetCore.Connections.Abstractions": "10.0.14"
+          "Microsoft.AspNetCore.Connections.Abstractions": "10.0.16"
         }
       },
       "Microsoft.AspNetCore.SignalR.Client.Core": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "VqJeoJoI2LZrG3hic5p5nBo9FOdt8nwJswKVff+7Zl7L/Bo9YQ5vpuPzyQn3/a0y4eIP7KX7Gq3cb4cXYecbFA==",
+        "resolved": "10.0.16",
+        "contentHash": "t+dgIoG0gDEIvS3ifJ+RkS2Vj2fIDBcyjjtvy38f6IQF1G9wH1MJOAAy8TqQPbqAZNFNzGT1Ki7p2a0ZlZS54g==",
         "dependencies": {
-          "Microsoft.AspNetCore.SignalR.Common": "10.0.14",
-          "Microsoft.AspNetCore.SignalR.Protocols.Json": "10.0.14",
-          "Microsoft.Extensions.DependencyInjection": "10.0.14",
-          "Microsoft.Extensions.Logging": "10.0.14"
+          "Microsoft.AspNetCore.SignalR.Common": "10.0.16",
+          "Microsoft.AspNetCore.SignalR.Protocols.Json": "10.0.16",
+          "Microsoft.Extensions.DependencyInjection": "10.0.16",
+          "Microsoft.Extensions.Logging": "10.0.16"
         }
       },
       "Microsoft.AspNetCore.SignalR.Common": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "JqB0FIZ5EVSuAqS01z4of3rLdaqYeZ5nunIg8Ewr56qZe9C0t51xCXEa2p6rjofDyTGJmP3sbGH29q7aqIUQVg==",
+        "resolved": "10.0.16",
+        "contentHash": "wC+3zCUH3ufLM4z8iTKrOrb1s32xI1t8y2CS7wTv1/LkGNImlkDu623yxYljSztSxH/uv9NdUjZXtvMBWE+etw==",
         "dependencies": {
-          "Microsoft.AspNetCore.Connections.Abstractions": "10.0.14",
-          "Microsoft.Extensions.Options": "10.0.14"
+          "Microsoft.AspNetCore.Connections.Abstractions": "10.0.16",
+          "Microsoft.Extensions.Options": "10.0.16"
         }
       },
       "Microsoft.AspNetCore.SignalR.Protocols.Json": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "LW9ac7pxOcKp22wnX3IrA1oZL97k4bEym3za6qEInZEoS3vxVv1Pukjg7z4LsrdwvnXYAMOMQik6kyhckvo0ig==",
+        "resolved": "10.0.16",
+        "contentHash": "yL+PsMjpMiBOg41sW1TDheZfkwvUHpCZtQG4v+dq2nsfUDnIu4HE6ycaNJT8GmIBCsNZZYJFLSRuenqMLSZVdQ==",
         "dependencies": {
-          "Microsoft.AspNetCore.SignalR.Common": "10.0.14"
+          "Microsoft.AspNetCore.SignalR.Common": "10.0.16"
         }
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "2LzcuVjemeXR+WdY9wGIr8iGb7fYsDAit+IScxXX2XJnX0b++mWcE/WO6fEGIqhdMfSQM2ZS5JGMHYZix7YXZg==",
+        "resolved": "10.0.16",
+        "contentHash": "lsWeN69Zagl5ohY+2dPJ+QgdAuDGwqPpYQmGgVKZ+o+FHrIB7YaUc9TpmnH+2HFJwtt0sZBTxPRRVr+z4HTbhQ==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.14"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16"
         }
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "QtpQzuSZVyTPCuHW058yCs9Nj0394uUkNyFHS813nOmK9UgUdBdaprJ5PPsBgsQIpxADTsTkbaMMonykem6qdw=="
+        "resolved": "10.0.16",
+        "contentHash": "kKh8j78Ec09QGH5Vp82pHxlPIa6U1svZPpGDdKSLK9/3sj02Ot93CDLGZQe8rX8T0ga8dGmD4cOJM302qwMzxw=="
       },
       "Microsoft.Extensions.Features": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "9vA1iNpzEFaoqUD4VE97LZuwqWICEdz1GiUv9C3V4cS3iEA4mbTv1p9qAVlcide0jpskDsOyjE6qCn98rWQIJw=="
+        "resolved": "10.0.16",
+        "contentHash": "vmp2uVeFvnXNg4hfJuqAT/HE5aJ8wVIO/kIjuX17usbGt6aK59vySS9gWykO7vEkMCQa9PY3WoXGT9fCi7jaFQ=="
       },
       "Microsoft.Extensions.Logging": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "O2fXL6JmtkFwkigxS8fPTQpLXxGDjgZco5D+h88s++Cl0bDCs023PVkpNoifciJ+f30I82jnp8tpwF0wCLdFtA==",
+        "resolved": "10.0.16",
+        "contentHash": "uMFk9H4DVkDNlZi8lbiNNOw6mir3fj26opNHe0xYU86pbw4LAtwuCYGqlQehgUtk6xDhNloOudhy0H2lxW4Vmg==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection": "10.0.14",
-          "Microsoft.Extensions.Logging.Abstractions": "10.0.14",
-          "Microsoft.Extensions.Options": "10.0.14"
+          "Microsoft.Extensions.DependencyInjection": "10.0.16",
+          "Microsoft.Extensions.Logging.Abstractions": "10.0.16",
+          "Microsoft.Extensions.Options": "10.0.16"
         }
       },
       "Microsoft.Extensions.Logging.Abstractions": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "SwcbEBtkECq3D2oywvHkm46fyrX9Dd2JPWphDnHUc2+cUWR1Mdo41atAjh/9iZjgQxuvbKfZKXqostT/LZfefA==",
+        "resolved": "10.0.16",
+        "contentHash": "DBqfxE5p/mFWbrJECJHtSUL5PYVjcdFabCdhiolUiMAUNGAI56m2yxKKcpXvWczgNk0YECquO9lC5kh1T9nzig==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.14"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16"
         }
       },
       "Microsoft.Extensions.Options": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "EeN/33S418m9oWEaZY4N5T+BNxtOqNTIFoFbIgBKwylh4OJPKIWFAzbIhpTdNbwUs26MhkmbLCAbdY+YCJ1dIQ==",
+        "resolved": "10.0.16",
+        "contentHash": "PIYQLRwj8UAXFl+Lzzt5XxqEsUvVoNcreVg4n42k9bcSdsxISgg/9uER+2d0vRvDc/fHVes4BOjP3NUT4KDWdg==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.14",
-          "Microsoft.Extensions.Primitives": "10.0.14"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16",
+          "Microsoft.Extensions.Primitives": "10.0.16"
         }
       },
       "Microsoft.Extensions.Primitives": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "1bbZqqCJTPba3inTADExbp/9PsGVyvGOX3zr6tFr7ySCgVkX9Lpw7BV0TizktNItd3SsbUu1sQfSAYm1GZMoNw=="
+        "resolved": "10.0.16",
+        "contentHash": "AsbSnJ2d+0jNwsFl5ifd1L69l0NHk7vyT7cE1nANIblfny2+RRftIoCGEQ7ZmPchgVWKgNbzPa1nPGXO5/AYGA=="
       },
       "Spectre.Console.Ansi": {
         "type": "Transitive",
